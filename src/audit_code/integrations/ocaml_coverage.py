@@ -8,29 +8,17 @@ opt in with ``(instrumentation (backend bisect_ppx))`` in a dune stanza;
 without that, or without dune / bisect-ppx-report, this is an honest SKIP.
 """
 
-import subprocess
 from pathlib import Path
 
+from audit_code.adapters.base import run_tool
 from audit_code.models import AuditResult, AuditStatus, Finding, Severity
 
 AUDIT_ID = "ocaml-coverage"
 
 
 def _run(cmd, cwd, timeout, env):
-    try:
-        p = subprocess.run(
-            cmd,
-            cwd=str(cwd),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=timeout,
-            env=env,
-        )
-    except subprocess.TimeoutExpired:
-        return -1, f"[timed out after {timeout}s]"
-    return p.returncode, (p.stdout or "") + (p.stderr or "")
+    rc, out, err = run_tool(cmd, Path(cwd), timeout, env)
+    return rc, out + err
 
 
 def never_run(root: Path, cov: dict) -> list[Finding]:

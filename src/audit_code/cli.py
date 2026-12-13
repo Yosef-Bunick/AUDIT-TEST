@@ -1397,6 +1397,24 @@ def _bottleneck_quality_timing(target: Path) -> dict:
     return {"total_sec": round(total, 2), "gates": gates}
 
 
+def _has_python(target: Path) -> bool:
+    """Any auditable .py file under *target*?"""
+    from audit_code.audit_shared import should_audit
+
+    return any(should_audit(p, relative_to=target) for p in target.rglob("*.py"))
+
+
+def _bottleneck_ocaml_tests(target: Path) -> tuple[dict | None, str]:
+    """`bottle tests` on a dune project: rank what `dune test` spawned."""
+    try:
+        from audit_code.adapters.ocaml.runtime_profile import dune_test_timing
+    except ModuleNotFoundError:
+        return None, "SKIP: tree_sitter_ocaml not installed"
+    from audit_code.quality import _run
+
+    return dune_test_timing(target, lambda c, cwd, t: _run(c, cwd, timeout=t))
+
+
 def _bottleneck_profile(target: Path, spec: str) -> tuple[dict | None, str]:
     """Run scalene against *spec* ('tests' or a script). Returns (data, note)."""
     import tempfile
@@ -1445,6 +1463,7 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
             "                         (OCaml: Lwt_list.*_s / blocking calls in Lwt/Eio)\n"
             "  bottleneck | B         same command, other spellings\n"
             "  bottle tests           + scalene runtime profile of the pytest suite\n"
+            "                           (dune projects: slowest commands `dune test` ran)\n"
             "  bottle app.py          + scalene runtime profile of a script\n"
             "  bottle quality         + per-gate timing of `audit-test --quality`\n"
             "  bottle --path <dir>    audit another project\n"
@@ -1464,10 +1483,17 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
     profile: dict | None = None
     prof_note = ""
     gate_timing: dict | None = None
+    ml_timing: dict | None = None
+    ml_note = ""
     if leftover and leftover[0] == "quality":
         gate_timing = _bottleneck_quality_timing(target)
     elif leftover:
-        profile, prof_note = _bottleneck_profile(target, leftover[0])
+        is_dune = (target / "dune-project").exists()
+        if leftover[0] == "tests" and is_dune:
+            ml_timing, ml_note = _bottleneck_ocaml_tests(target)
+        # Python's scalene profile, unless this is a dune project with no Python
+        if not (is_dune and leftover[0] == "tests" and not _has_python(target)):
+            profile, prof_note = _bottleneck_profile(target, leftover[0])
 
     out: list[str] = []
     for cid, sev, title, items in (
@@ -1493,7 +1519,21 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
             out.append(f"  {g['name']:<24} {g['sec']:>8.2f}s")
         if not gate_timing["gates"]:
             out.append("  no gates ran (nothing to time)")
-    else:
+    if ml_timing is not None or ml_note:
+        out.append("=" * 74)
+        out.append("RUNTIME [PROFILE] dune test - slowest spawned commands")
+        out.append("=" * 74)
+        if ml_note:
+            out.append(f"  {ml_note}")
+        if ml_timing is not None:
+            out.append(f"  elapsed: {ml_timing['elapsed_sec']}s")
+            for p in ml_timing["processes"]:
+                out.append(f"  {p['sec']:>8.2f}s  {p['command']}")
+            if not ml_timing["processes"]:
+                out.append("  the trace held no process events")
+    if gate_timing is None and not (
+        (ml_timing is not None or ml_note) and profile is None and not prof_note
+    ):
         out.append("=" * 74)
         out.append("RUNTIME [PROFILE] scalene hotspots")
         out.append("=" * 74)
@@ -1523,6 +1563,8 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
         "profile": profile,
         "profile_note": prof_note,
         "quality_gate_timing": gate_timing,
+        "ocaml_test_timing": ml_timing,
+        "ocaml_test_note": ml_note,
         "summary": {"high": len(b2), "medium": len(b1)},
     }
     _emit(data, json_file, "\n".join(out))
