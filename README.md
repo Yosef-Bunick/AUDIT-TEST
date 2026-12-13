@@ -273,8 +273,12 @@ OCaml changes (`.ml` / `.mli`) get the same ladder where a toolchain-free
 equivalent exists: G0 parses each changed file with the tree-sitter grammar
 (cppo sources skipped), G1 runs the OCaml wiring/phd/runtime rules at HEAD and
 with your changes, and G2 runs `dune test` — failing closed when dune or
-`dune-project` is missing. G3/G4 (execution proof, mutation) would need
-bisect_ppx coverage and are not claimed: a passing OCaml gate says so.
+`dune-project` is missing. G3 runs the suite under bisect_ppx (projects that opt
+in with `(instrumentation (backend bisect_ppx))`) and fails on changed functions
+or lines that never execute; G4 injects type-preserving mutants into the
+changed lines (comparisons, `&&`/`||`, `+`/`-`, `true`/`false`, off-by-one) and
+re-runs `dune test`. Anything that cannot run is listed as NOT proven in the
+verdict — never counted as a pass.
 
 ### Project profiling
 
@@ -772,7 +776,7 @@ Grep the codebase for the current list, or see [ROADMAP.md](ROADMAP.md#needs-fix
 | Zig | `zig fmt` |
 | Lua | `luacheck` |
 | Haskell | `hlint` |
-| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network) |
+| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network), `ocaml-coverage` functions never run under `dune test` (bisect_ppx; OCaml's Q5), opt-in `ocaml-mutation` (`audit-test ocaml-mutation`; surviving mutants as INFO, OCaml's Q8) |
 
 Plus **MegaLinter** as an opt-in umbrella scan (`audit-test megalinter`) —
 thorough but slow, so it never runs by default.

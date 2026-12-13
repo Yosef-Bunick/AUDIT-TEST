@@ -460,8 +460,10 @@ def _run_g2_g3(shadow, changed, verdicts):  # audit: ok (gate orchestrator)
 # ── OCaml ───────────────────────────────────────────────────────────────────
 # The same ladder where a toolchain-free equivalent exists: G0 via the
 # tree-sitter grammar, G1 via the portable OCaml rules (wiring/phd/runtime,
-# incl. the AST pass) at HEAD vs with-changes, G2 via `dune test`. G3/G4 need
-# bisect_ppx coverage, which the gate does not drive — reported, never faked.
+# incl. the AST pass) at HEAD vs with-changes, G2 via `dune test`, G3 via
+# bisect_ppx coverage (when the project opts in), G4 via type-preserving
+# mutants on the changed lines re-run under `dune test`. Whatever cannot run
+# is reported as NOT proven — never counted as a pass.
 
 _ML_EXT = (".ml", ".mli")
 _SEV_ORDER = {"HIGH": 3, "MEDIUM": 2, "INFO": 1}
@@ -516,9 +518,58 @@ def _dune_test(shadow: Path) -> tuple[bool, str]:
     return False, f"dune test failed (exit {rc}) - run `dune test` for detail"
 
 
-def _run_ocaml_gates(shadow: Path, args, severity: str | None) -> dict:
-    """G1 OCaml static regression vs HEAD + G2 `dune test`, in the shadow."""
-    verdicts = {}
+def _ocaml_g3(shadow: Path, ml_src: dict, cov: dict) -> tuple[bool, str]:
+    """Every changed function / line in non-test .ml must run under the suite."""
+    from audit_code.adapters.ocaml.coverage import uncovered
+
+    funcs, dead, absent = uncovered(shadow, cov, ml_src)
+    if not funcs and not dead and not absent:
+        return True, "all changed OCaml functions + lines execute under dune test"
+    parts = []
+    if funcs:
+        parts.append(
+            f"{len(funcs)} changed function(s) NEVER run: "
+            + "; ".join(f"{r}:{ln} {n}" for r, ln, n in funcs[:5])
+        )
+    parts += [
+        f"{r}: {len(ls)} changed line(s) never run {ls[:4]}" for r, ls in dead.items()
+    ]
+    parts += [f"{r}: absent from coverage (not instrumented?)" for r in absent]
+    return False, " | ".join(parts[:5])
+
+
+def _ocaml_g4(shadow: Path, ml_src: dict, kill_pct: int):
+    """Type-preserving mutants on changed lines; `dune test` must fail."""
+    from audit_code.adapters.ocaml.coverage import mutation_test
+
+    res = mutation_test(
+        shadow,
+        ml_src,
+        lambda cmd, cwd: _run(cmd, cwd, timeout=MUTANT_TEST_TIMEOUT),
+        MAX_MUTANTS,
+    )
+    if res is None:
+        return None, "no mutation sites on changed lines", []
+    killed, survivors = res
+    total = killed + len(survivors)
+    rate = 100.0 * killed / total
+    lines = [
+        f"{r}:{ln} [{was} -> {now}] mutant SURVIVED" for r, ln, was, now in survivors
+    ]
+    return rate >= kill_pct, f"{killed}/{total} mutants killed ({rate:.0f}%)", lines
+
+
+def _run_ocaml_gates(
+    shadow: Path, changed: dict, args, severity: str | None
+) -> tuple[dict, list[str]]:
+    """G1 static regression, G2 `dune test`, G3 coverage, G4 mutation — OCaml.
+
+    Returns (verdicts, unproven): what could not be checked at all, which the
+    final verdict must name instead of implying it was proven."""
+    from audit_code.adapters.ocaml.coverage import collect, is_test_file
+
+    verdicts: dict = {}
+    unproven: list[str] = []
     if args.no_static:
         verdicts["G1 ocaml-static"] = (True, "skipped (--no-static)")
     else:
@@ -552,7 +603,34 @@ def _run_ocaml_gates(shadow: Path, args, severity: str | None) -> dict:
             )
     print("G2: dune test in shadow worktree ...")
     verdicts["G2 dune-test"] = _dune_test(shadow)
-    return verdicts
+    ml_src = {
+        rel: lines
+        for rel, lines in changed.items()
+        if rel.endswith(".ml") and not is_test_file(rel)
+    }
+    if not ml_src:
+        return verdicts, unproven
+    if not verdicts["G2 dune-test"][0]:
+        unproven.append("G3/G4 (need a green `dune test` first)")
+        return verdicts, unproven
+    print("G3: changed OCaml code under bisect_ppx coverage ...")
+    cov, why = collect(shadow, lambda c, cwd, t, e: _run(c, cwd, t, e), SUITE_TIMEOUT)
+    if cov is None:
+        unproven.append(f"G3 execution proof ({why})")
+    else:
+        verdicts["G3 ocaml-execution"] = _ocaml_g3(shadow, ml_src, cov)
+    if args.fast:
+        verdicts["G4 ocaml-mutation"] = (True, "skipped (--fast)")
+    else:
+        print("G4: injecting mutants into changed OCaml lines ...")
+        ok, detail, survivors = _ocaml_g4(shadow, ml_src, args.kill)
+        if ok is None:
+            verdicts["G4 ocaml-mutation"] = (True, detail)
+        else:
+            verdicts["G4 ocaml-mutation"] = (ok, detail)
+            for s in survivors[:8]:
+                print(f"    survivor: {s}")
+    return verdicts, unproven
 
 
 def _run_gates(  # audit: ok (gate orchestrator)
@@ -686,9 +764,11 @@ def main():  # audit: ok (CLI entry point)
     if syntax_errors or not verdicts.get("G0 ocaml-syntax", (True,))[0]:
         print("G0 FAILED - changed files do not parse; later gates would be blind")
     shadow = _make_shadow(changed, deleted)
+    unproven: list[str] = []
     if ml_changed:
         try:
-            verdicts.update(_run_ocaml_gates(shadow, args, severity))
+            ml_verdicts, unproven = _run_ocaml_gates(shadow, changed, args, severity)
+            verdicts.update(ml_verdicts)
         except Exception:
             _drop_shadow(shadow)
             raise
@@ -705,17 +785,17 @@ def main():  # audit: ok (CLI entry point)
         ok_all &= ok
         print(f"  [{'PASS' if ok else 'FAIL'}] {name:22} {detail}")
     print("=" * 74)
-    if ok_all and python_gates:
+    if not ok_all:
+        print("FAIL - fix the gates above before trusting this change.")
+    elif unproven:
+        print("PASS on every gate that ran - but NOT proven for OCaml:")
+        for item in unproven:
+            print(f"  - {item}")
+        print("Review the tests for the changed OCaml code by hand.")
+    else:
         print("PASS - change is statically clean, suite-green, EXECUTED by tests,")
         print("and the tests DETECT injected bugs in the changed lines.")
         print("Remaining risk is environment/integration: run the real e2e for that.")
-    if ok_all and ml_changed:
-        print("PASS (OCaml) - changed files parse, no new static findings, and")
-        print("`dune test` is green. NOT proven for OCaml: that the changed code")
-        print("executes under the tests or that they would catch a bug in it (G3/G4")
-        print("need bisect_ppx coverage) - review the tests for the changed code.")
-    else:
-        print("FAIL - fix the gates above before trusting this change.")
     sys.exit(0 if ok_all else 1)
 
 

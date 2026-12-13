@@ -74,6 +74,15 @@ package pinned in `*.opam.locked` / `dune.lock/*.pkg` against
 advisories) — HIGH per vulnerable pin. One HTTPS request to api.osv.dev; SKIP
 without a lockfile, when offline, or with `AUDIT_NO_NETWORK=1`.
 
+**ocaml-coverage** is OCaml's Q5: it runs
+`dune runtest --instrument-with bisect_ppx` and flags (MEDIUM) every non-test
+function whose instrumented lines all have zero hits — SKIP unless a dune
+stanza has `(instrumentation (backend bisect_ppx))` and `bisect-ppx-report` is
+installed. **ocaml-mutation** is OCaml's Q8 and, like MegaLinter, opt-in only
+(`audit-test ocaml-mutation`): it mutates non-test `.ml` code (capped at 60
+mutants), re-runs `dune test` per mutant and reports survivors as INFO. Neither
+opt-in module is switched on by `--skip`.
+
 24 native linters across 18 languages. The first 13 rows have dedicated CLI
 flags (`--eslint`, `--clippy`, …); the newer eleven (phpstan → ocamlformat) have **no
 dedicated flag** — they auto-dispatch whenever their language is detected,

@@ -11,6 +11,7 @@ against a fixture since it is fast and local.
 
 import subprocess
 import sys
+from pathlib import Path
 
 from audit_code.integrations import (
     _tool_runner,
@@ -24,6 +25,8 @@ from audit_code.integrations import (
     go_vet,
     golangci_lint,
     htmlhint,
+    ocaml_coverage,
+    ocaml_mutation,
     ocamlformat,
     opam_osv,
     pmd,
@@ -300,3 +303,93 @@ def test_opam_osv_chunks_large_lockfiles(tmp_path, monkeypatch):
     monkeypatch.setattr(opam_osv, "query_osv", fake)
     assert opam_osv.run(tmp_path).status == AuditStatus.PASS
     assert sizes == [1000, 1000, 500]
+
+
+# ── ocaml-coverage (bisect_ppx) — OCaml's Q5 ──
+
+
+def test_ocaml_coverage_skips_without_toolchain(tmp_path, monkeypatch):
+    from audit_code.adapters.ocaml import coverage
+
+    monkeypatch.setattr(coverage.shutil, "which", lambda _n: None)
+    r = ocaml_coverage.run(tmp_path)
+    assert r.status == AuditStatus.SKIP and r.tool_missing
+
+
+def test_ocaml_coverage_needs_opt_in(tmp_path, monkeypatch):
+    from audit_code.adapters.ocaml import coverage
+
+    monkeypatch.setattr(coverage.shutil, "which", lambda n: n)
+    (tmp_path / "dune").write_text(
+        "; (instrumentation (backend bisect_ppx))\n(library (name l))\n",
+        encoding="utf-8",
+    )
+    assert coverage.instrumented(tmp_path) is False  # commented out
+    r = ocaml_coverage.run(tmp_path)
+    assert r.status == AuditStatus.SKIP and "opts in" in r.stdout
+
+
+def test_ocaml_coverage_flags_never_run_functions(tmp_path, monkeypatch):
+    from audit_code.adapters.ocaml import coverage
+
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "dune").write_text(
+        "(library (name l)\n (instrumentation (backend bisect_ppx)))\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "lib" / "l.ml").write_text(
+        "let used x =\n  x + 1\nlet dead y =\n  y - 1\n", encoding="utf-8"
+    )
+    monkeypatch.setattr(coverage.shutil, "which", lambda n: n)
+    calls = []
+
+    def fake_run(cmd, cwd, timeout, env):
+        calls.append(cmd)
+        if cmd[1] == "cobertura":  # bisect-ppx-report writes the XML
+            Path(cmd[-1]).write_text(
+                '<class filename="lib/l.ml"><line number="2" hits="3"/>'
+                '<line hits="0" number="4"/></class>',
+                encoding="utf-8",
+            )
+        else:
+            assert "BISECT_FILE" in env
+        return 0, ""
+
+    monkeypatch.setattr(ocaml_coverage, "_run", fake_run)
+    r = ocaml_coverage.run(tmp_path)
+    assert calls[0][1:2] == ["runtest"] and "--instrument-with" in calls[0]
+    assert r.status == AuditStatus.WARN
+    assert [(f.file, f.line, f.severity) for f in r.findings] == [
+        ("lib/l.ml", 3, Severity.MEDIUM)
+    ]
+
+
+def test_ocaml_mutation_reports_survivors_as_info(tmp_path, monkeypatch):
+    (tmp_path / "dune-project").write_text("(lang dune 3.0)\n", encoding="utf-8")
+    (tmp_path / "lib.ml").write_text(
+        "let pos x = x > 0\nlet on = true\n", encoding="utf-8"
+    )
+    (tmp_path / "test").mkdir()
+    (tmp_path / "test" / "t.ml").write_text("let () = assert true\n", encoding="utf-8")
+    monkeypatch.setattr(ocaml_mutation.shutil, "which", lambda n: n)
+    lib = tmp_path / "lib.ml"
+
+    def fake_run(cmd, cwd):  # the suite only catches the comparison mutant
+        return (1 if "<=" in lib.read_text(encoding="utf-8") else 0), ""
+
+    monkeypatch.setattr(ocaml_mutation, "_run", fake_run)
+    r = ocaml_mutation.run(tmp_path)
+    assert r.stdout == "killed: 1   survived: 1"
+    assert [(f.file, f.line, f.severity) for f in r.findings] == [
+        ("lib.ml", 2, Severity.INFO)
+    ]
+    assert lib.read_text(encoding="utf-8") == "let pos x = x > 0\nlet on = true\n"
+
+
+def test_ocaml_mutation_skips_without_green_suite(tmp_path, monkeypatch):
+    assert ocaml_mutation.run(tmp_path).status == AuditStatus.SKIP  # no dune
+    (tmp_path / "dune-project").write_text("(lang dune 3.0)\n", encoding="utf-8")
+    monkeypatch.setattr(ocaml_mutation.shutil, "which", lambda n: n)
+    monkeypatch.setattr(ocaml_mutation, "_run", lambda cmd, cwd: (1, ""))
+    r = ocaml_mutation.run(tmp_path)
+    assert r.status == AuditStatus.SKIP and "not green" in r.stdout

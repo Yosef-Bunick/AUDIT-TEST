@@ -172,7 +172,45 @@ def test_ocaml_gates_flag_new_high(tmp_path, monkeypatch):
 
     class Args:
         no_static = False
+        fast = True
+        kill = 60
 
-    v = gate._run_ocaml_gates(shadow, Args, "HIGH")
+    v, unproven = gate._run_ocaml_gates(shadow, {"a.ml": None}, Args, "HIGH")
     assert v["G1 ocaml-static"] == (False, "ocaml-phd: 0->1")
     assert v["G2 dune-test"][0] is True
+    # no dune / bisect here: G3 is named as unproven, never passed
+    assert "G3 ocaml-execution" not in v
+    assert unproven and unproven[0].startswith("G3 execution proof")
+
+
+def test_ocaml_g3_flags_changed_code_never_run(tmp_path):
+    (tmp_path / "lib.ml").write_text(
+        "let used x =\n  x + 1\nlet unused y =\n  y - 1\n", encoding="utf-8"
+    )
+    cov = {"lib.ml": {2: 5, 4: 0}}
+    ok, detail = gate._ocaml_g3(tmp_path, {"lib.ml": {2}}, cov)
+    assert ok is True
+    ok, detail = gate._ocaml_g3(tmp_path, {"lib.ml": {2, 4}}, cov)
+    assert ok is False and "lib.ml:3 unused" in detail and "[4]" in detail
+    ok, detail = gate._ocaml_g3(tmp_path, {"lib.ml": None}, {})
+    assert ok is False and "absent from coverage" in detail
+
+
+def test_ocaml_g4_kills_and_survivors(tmp_path, monkeypatch):
+    f = tmp_path / "lib.ml"
+    f.write_text("let pos x = x > 0\nlet flag = true\n", encoding="utf-8")
+    original = f.read_bytes()
+    seen = []
+
+    def fake_run(cmd, cwd, timeout=300, env=None):
+        text = f.read_text(encoding="utf-8")
+        seen.append(text)
+        return (1 if "<=" in text else 0), ""  # only the comparison is tested
+
+    monkeypatch.setattr(gate, "_run", fake_run)
+    ok, detail, survivors = gate._ocaml_g4(tmp_path, {"lib.ml": None}, 60)
+    assert f.read_bytes() == original  # every mutant is reverted
+    assert len(seen) == 2  # `>` and `true` (0 is never off-by-one'd, as in Python)
+    assert detail.startswith("1/2 mutants killed") and ok is False
+    assert any("[true -> false]" in s for s in survivors)
+    assert gate._ocaml_g4(tmp_path, {"lib.ml": {99}}, 60)[0] is None
