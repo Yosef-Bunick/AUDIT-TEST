@@ -22,8 +22,8 @@ def test_package_root_finds_project():
 
 
 def test_parse_imports_finds_local():
-    # cli.py imports many audit_code modules
-    imports = _parse_imports(Path("src/audit_code/cli.py"))
+    # cli/dispatch.py imports many audit_code modules
+    imports = _parse_imports(Path("src/audit_code/cli/dispatch.py"))
     assert len(imports) > 5  # at least 5 local imports
 
 
@@ -36,14 +36,14 @@ def test_parse_imports_ignores_external():
 
 
 def test_resolve_local_finds_module():
-    root = _package_root(Path("src/audit_code/cli.py"))
+    root = _package_root(Path("src/audit_code/cli/dispatch.py"))
     found = _resolve_local(root, "audit_code.runner")
     assert found is not None
     assert "runner" in found
 
 
 def test_resolve_local_returns_none_for_stdlib():
-    root = _package_root(Path("src/audit_code/cli.py"))
+    root = _package_root(Path("src/audit_code/cli/dispatch.py"))
     assert _resolve_local(root, "os") is None
     assert _resolve_local(root, "sys") is None
 
@@ -51,11 +51,11 @@ def test_resolve_local_returns_none_for_stdlib():
 def test_build_graph_has_edges():
     g, _ = build_graph(Path.cwd())
     assert len(g) > 10  # more than 10 modules
-    # cli.py should have imports
-    cli = g.get("src/audit_code/cli.py", set())
-    assert len(cli) > 5, f"cli.py has {len(cli)} imports, expected >5"
+    # cli/dispatch.py routes to every subcommand, so it has many imports
+    cli = g.get("src/audit_code/cli/dispatch.py", set())
+    assert len(cli) > 5, f"cli/dispatch.py has {len(cli)} imports, expected >5"
     # Edge targets must be root-relative posix keys, same style as node keys
-    assert "src/audit_code/runner.py" in cli
+    assert "src/audit_code/cli/audit.py" in cli
     for tgt in cli:
         assert "\\" not in tgt and not Path(tgt).is_absolute(), tgt
 
@@ -72,30 +72,30 @@ def test_python_edges_are_root_relative(tmp_path):
 
 def test_trace_downstream():
     g, _ = build_graph(Path.cwd())
-    node = "src/audit_code/cli.py"
+    node = "src/audit_code/cli/audit.py"
     down = trace_downstream(g, node, 1)
-    # Should include cli.py itself + its direct imports
+    # Should include the node itself + its direct imports
     assert node in down
     assert len(down) > 5, f"only {len(down)} downstream nodes"
 
 
 def test_trace_upstream():
     g, _ = build_graph(Path.cwd())
-    node = "src/audit_code/cli.py"
+    node = "src/audit_code/cli/__init__.py"
     up = trace_upstream(g, node, 1)
     assert node in up
-    # cli.py is imported by __main__.py — the edge must actually be followed,
+    # the cli package is imported by __main__.py — the edge must actually be followed,
     # not just satisfied by the start node counting itself.
     assert "src/audit_code/__main__.py" in up, f"upstream missing __main__: {up}"
 
 
 def test_format_tree_shows_node():
     g, _ = build_graph(Path.cwd())
-    node = "src/audit_code/cli.py"
+    node = "src/audit_code/cli/__init__.py"
     up = trace_upstream(g, node, 1)
     down = trace_downstream(g, node, 1)
     tree = format_tree(node, up, down, g)
-    assert "cli.py" in tree
+    assert "cli/__init__.py" in tree
 
 
 def test_run_human_output(tmp_path):

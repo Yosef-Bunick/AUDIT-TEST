@@ -9,7 +9,7 @@ import pytest
 # Add src to path so we can import the CLI module
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from audit_code.cli import _expand_bare_words, build_audit_parser
+from audit_code.cli.audit import _expand_bare_words, build_audit_parser
 
 
 def _recognized(args: str) -> bool:
@@ -175,11 +175,15 @@ def test_unrecognized(args: str):
 
 
 def _extract_word_map():
-    """Parse WORD_MAP dict from cli.py source — keeps test in sync with code."""
+    """Parse WORD_MAP dict from cli/audit.py source — keeps test in sync with code."""
     import re
 
     src = (
-        Path(__file__).resolve().parent.parent / "src" / "audit_code" / "cli.py"
+        Path(__file__).resolve().parent.parent
+        / "src"
+        / "audit_code"
+        / "cli"
+        / "audit.py"
     ).read_text()
     in_block = False
     entries = {}
@@ -210,7 +214,11 @@ def test_skip_shortcuts():
     import re
 
     src = (
-        Path(__file__).resolve().parent.parent / "src" / "audit_code" / "cli.py"
+        Path(__file__).resolve().parent.parent
+        / "src"
+        / "audit_code"
+        / "cli"
+        / "audit.py"
     ).read_text()
     in_block = False
     ok = 0
@@ -235,7 +243,7 @@ def test_skip_shortcuts():
 
 def test_severity_resolution():
     """_resolve_severity maps flags to correct severity strings."""
-    from audit_code.cli import _resolve_severity
+    from audit_code.cli.audit import _resolve_severity
 
     parser = build_audit_parser()
 

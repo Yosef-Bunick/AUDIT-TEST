@@ -1,8 +1,13 @@
 """Tests for the universal `check <encoding>` gate and its config."""
 
+import sys
+
 import pytest
 
-from audit_code import cli, encoding_check
+from audit_code import encoding_check
+from audit_code.cli import audit as cli_audit
+from audit_code.cli import dispatch as cli_dispatch
+from audit_code.cli.commands import check as cmd_check
 from audit_code.core import audit_shared as sh
 
 # T1 anchor: ensures the phd audit sees "encoding_check" in test text
@@ -89,17 +94,17 @@ def test_run_fails_on_mismatch(mixed_tree):
 
 
 def _run_check(monkeypatch, argv):
-    monkeypatch.setattr(cli.sys, "argv", ["audit-code", "check", *argv])
+    monkeypatch.setattr(sys, "argv", ["audit-code", "check", *argv])
     with pytest.raises(SystemExit) as exc:
-        cli._handle_check()
+        cmd_check._handle_check()
     return exc.value.code if exc.value.code is not None else 0
 
 
 def test_cli_check_mode_detected(monkeypatch):
-    monkeypatch.setattr(cli.sys, "argv", ["audit-code", "check", "utf-8"])
-    assert cli._is_check_mode() is True
-    monkeypatch.setattr(cli.sys, "argv", ["audit-code", "--phd"])
-    assert cli._is_check_mode() is False
+    monkeypatch.setattr(sys, "argv", ["audit-code", "check", "utf-8"])
+    assert cli_dispatch._is_check_mode() is True
+    monkeypatch.setattr(sys, "argv", ["audit-code", "--phd"])
+    assert cli_dispatch._is_check_mode() is False
 
 
 def test_cli_check_passes_and_fails(monkeypatch, tmp_path):
@@ -126,22 +131,22 @@ def test_cli_check_help(monkeypatch):
 
 
 def test_bare_F_expands_to_full_not_fix(monkeypatch):
-    monkeypatch.setattr(cli.sys, "argv", ["audit-code", "F"])
-    cli._expand_bare_words()
-    assert cli.sys.argv[1:] == ["--full"]
+    monkeypatch.setattr(sys, "argv", ["audit-code", "F"])
+    cli_audit._expand_bare_words()
+    assert sys.argv[1:] == ["--full"]
 
 
 def test_bare_f_still_expands_to_fix(monkeypatch):
-    monkeypatch.setattr(cli.sys, "argv", ["audit-code", "f"])
-    cli._expand_bare_words()
-    assert cli.sys.argv[1:] == ["--fix"]
+    monkeypatch.setattr(sys, "argv", ["audit-code", "f"])
+    cli_audit._expand_bare_words()
+    assert sys.argv[1:] == ["--fix"]
 
 
 # ── encoding wired into the audit pipeline ───────────────────────────────────
 
 
 def test_encoding_is_a_selectable_module():
-    assert "encoding" in cli.ALL_MODULES
+    assert "encoding" in cli_audit.ALL_MODULES
 
 
 def test_full_run_includes_encoding_step(tmp_path, monkeypatch):

@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from audit_code import profiler
+from audit_code.cli.commands import profile as cmd_profile
 
 
 def _write(root, name, text):
@@ -290,7 +291,6 @@ def test_compare_include_audit_attaches_counts(monkeypatch, tmp_path):
 
 
 def test_compare_table_shows_ahigh_column():
-    from audit_code import cli
 
     results = {
         "proj": {
@@ -306,13 +306,12 @@ def test_compare_table_shows_ahigh_column():
             "audit": {"total_high": 7},
         }
     }
-    table = cli._compare_table(results)
+    table = cmd_profile._compare_table(results)
     assert "AHIGH" in table
     assert " 7" in table
 
 
 def test_compare_table_hides_ahigh_without_audit():
-    from audit_code import cli
 
     results = {
         "proj": {
@@ -327,7 +326,7 @@ def test_compare_table_hides_ahigh_without_audit():
             "performance": {"compute_ops": 0, "estimated_speed": "medium"},
         }
     }
-    assert "AHIGH" not in cli._compare_table(results)
+    assert "AHIGH" not in cmd_profile._compare_table(results)
 
 
 # ── classify_dead_symbols (Tool 6) ───────────────────────────────────────────
@@ -425,43 +424,39 @@ def test_cli_deadcode_runs(tmp_path):
 
 
 def test_handle_profile_inprocess(monkeypatch, capsys, tmp_path):
-    from audit_code import cli
 
     _write(tmp_path, "m.py", "def f():\n    pass\n")
     monkeypatch.setattr(sys, "argv", ["audit-test", "profile", "--path", str(tmp_path)])
     with pytest.raises(SystemExit) as exc:
-        cli._handle_profile()
+        cmd_profile._handle_profile()
     assert exc.value.code == 0
     assert "files 1" in capsys.readouterr().out
 
 
 def test_handle_compare_inprocess(monkeypatch, capsys, tmp_path):
-    from audit_code import cli
 
     (tmp_path / "proj").mkdir()
     _write(tmp_path / "proj", "m.py", "def f():\n    pass\n")
     monkeypatch.setattr(sys, "argv", ["audit-test", "compare", "--path", str(tmp_path)])
     with pytest.raises(SystemExit) as exc:
-        cli._handle_compare()
+        cmd_profile._handle_compare()
     assert exc.value.code == 0
     assert "proj" in capsys.readouterr().out
 
 
 def test_handle_deadcode_inprocess(monkeypatch, capsys, tmp_path):
-    from audit_code import cli
 
     _write(tmp_path, "engine.py", "def orphan():\n    return 1\n")
     monkeypatch.setattr(
         sys, "argv", ["audit-test", "deadcode", "--path", str(tmp_path)]
     )
     with pytest.raises(SystemExit) as exc:
-        cli._handle_deadcode()
+        cmd_profile._handle_deadcode()
     assert exc.value.code == 0
     assert "dead code:" in capsys.readouterr().out
 
 
 def test_handle_profile_json_inprocess(monkeypatch, capsys, tmp_path):
-    from audit_code import cli
 
     _write(tmp_path, "m.py", "def f():\n    pass\n")
     out_json = tmp_path / "prof.json"
@@ -471,7 +466,7 @@ def test_handle_profile_json_inprocess(monkeypatch, capsys, tmp_path):
         ["audit-test", "profile", "--path", str(tmp_path), "--json", str(out_json)],
     )
     with pytest.raises(SystemExit):
-        cli._handle_profile()
+        cmd_profile._handle_profile()
     assert out_json.exists()
     assert "structure" in out_json.read_text(encoding="utf-8")
 

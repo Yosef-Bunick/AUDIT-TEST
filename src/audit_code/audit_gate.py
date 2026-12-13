@@ -472,7 +472,7 @@ _ML_EXT = (".ml", ".mli")
 def _is_ml_source(rel: str) -> bool:
     """An OCaml source file — not a copy in dune's _build/ or a local _opam/
     switch, which show up as untracked when a project does not ignore them."""
-    from audit_code.config import ADAPTER_EXCLUDE_DIRS
+    from audit_code.core.config import ADAPTER_EXCLUDE_DIRS
 
     return rel.endswith(_ML_EXT) and not any(
         part in ADAPTER_EXCLUDE_DIRS for part in Path(rel).parts

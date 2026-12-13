@@ -15,8 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from audit_code import cli, quality, runner
+from audit_code import quality, runner
 from audit_code.adapters.python.adapter import PythonAdapter
+from audit_code.cli import dispatch as cli_dispatch
 from audit_code.core.models import AuditStatus
 from audit_code.reporting import json_report
 
@@ -180,7 +181,7 @@ def test_force_utf8_output_makes_status_glyphs_printable(monkeypatch):
     with pytest.raises(UnicodeEncodeError):
         cp1252.write("✓ ✗ △ ☠")
 
-    cli._force_utf8_output()
+    cli_dispatch._force_utf8_output()
     print("✓ ✗ △ ☠")
     sys.stdout.flush()
     assert "✓".encode("utf-8") in buf.getvalue()
