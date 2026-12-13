@@ -1,10 +1,11 @@
-"""Tests for the language-agnostic wiring/phd/runtime engine (polyglot.py).
+"""Tests for the language-agnostic wiring/phd/runtime engine (engines/polyglot).
 
 T1 anchor: "polyglot" — referenced by test imports.
 """
 
-from audit_code import polyglot
+from audit_code.adapters.ocaml import spec as ocaml_spec
 from audit_code.core.models import AuditStatus, Severity
+from audit_code.engines.polyglot import engine as polyglot
 
 
 def _run(tmp_path, kind, lang, name, content):
@@ -1503,7 +1504,7 @@ def test_yaml_wiring_not_supported(tmp_path):
 
 def test_ocaml_mask_blanks_nested_comments_keeps_lines():
     src = 'let a = 1 (* outer (* inner *) Obj.magic *)\nlet b = "(* not a comment *)"\n'
-    out = polyglot.mask_ocaml_comments(src)
+    out = ocaml_spec.mask_ocaml_comments(src)
     assert "Obj.magic" not in out
     assert out.count("\n") == src.count("\n")
     assert '"(* not a comment *)"' in out  # strings are not comment openers
@@ -1511,13 +1512,13 @@ def test_ocaml_mask_blanks_nested_comments_keeps_lines():
 
 def test_ocaml_mask_string_inside_comment_does_not_close_it():
     src = '(* a "*)" b Obj.magic *) let x = 1\n'
-    out = polyglot.mask_ocaml_comments(src)
+    out = ocaml_spec.mask_ocaml_comments(src)
     assert "Obj.magic" not in out and "let x = 1" in out
 
 
 def test_ocaml_mask_type_vars_and_primes_are_not_char_literals():
     src = "let f' (x : 'a) = x (* Obj.magic *)\nlet g = '\"'\n"
-    out = polyglot.mask_ocaml_comments(src)
+    out = ocaml_spec.mask_ocaml_comments(src)
     assert "Obj.magic" not in out and "let g = '\"'" in out
 
 

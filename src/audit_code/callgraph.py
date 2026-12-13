@@ -291,7 +291,7 @@ class CallGraph:
 
     def _load_ocaml(self) -> None:
         """OCaml sources join the same graph (see adapters/ocaml/callgraph)."""
-        from audit_code import polyglot
+        from audit_code.engines.polyglot import engine as polyglot
 
         files = polyglot.detect(self.root).get("ocaml")
         if not files:

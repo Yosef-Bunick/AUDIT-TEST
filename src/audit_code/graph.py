@@ -525,7 +525,7 @@ def _parse_ocaml_imports(filepath: Path) -> set[str]:
     """Module names referenced by a .ml/.mli file (comments and strings
     ignored). Names are returned as written; resolution decides which are
     project modules and which are stdlib/external."""
-    from audit_code.polyglot import mask_ocaml_comments
+    from audit_code.adapters.ocaml.spec import mask_ocaml_comments
 
     try:
         text = filepath.read_text(encoding="utf-8", errors="replace")

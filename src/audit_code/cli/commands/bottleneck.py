@@ -36,7 +36,7 @@ def _bottleneck_static(target: Path) -> dict:
 def _bottleneck_ocaml(target: Path) -> dict:
     """OCaml's BOTTLE1/BOTTLE2: sequential Lwt_list.*_s, and blocking calls
     inside Lwt/Eio functions — from the OCaml AST pass."""
-    from audit_code import polyglot
+    from audit_code.engines.polyglot import engine as polyglot
 
     files = polyglot.detect(target).get("ocaml")
     if not files:

@@ -158,7 +158,7 @@ def _handle_deadcode() -> None:  # audit: ok (CLI entry point)
     root, json_file, _ = _split_path_json(args)
     target = find_target_root(root)
     cfg = load_project_config(target)
-    from audit_code import polyglot
+    from audit_code.engines.polyglot import engine as polyglot
     from audit_code.wiring import collect_dead_symbols
 
     wanted = [

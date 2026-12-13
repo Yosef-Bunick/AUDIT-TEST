@@ -500,7 +500,7 @@ def _ocaml_syntax(ml_changed: list[str]) -> tuple[bool, str]:
 
 def _ocaml_static(tree: Path, severity: str | None) -> dict | None:
     """{kind: count} of OCaml findings at/above *severity*; None = crashed."""
-    from audit_code import polyglot
+    from audit_code.engines.polyglot import engine as polyglot
 
     floor = _SEV_ORDER.get(severity or "INFO", 1)
     files = polyglot.detect(tree).get("ocaml", [])

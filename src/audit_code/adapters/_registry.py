@@ -7,45 +7,84 @@ line here is the only way a language drops out. Order is detection order.
 
 from audit_code.adapters._language import Language
 from audit_code.adapters.cpp.adapter import CppAdapter
+from audit_code.adapters.cpp.spec import SPEC as CPP_SPEC
+from audit_code.adapters.cpp.spec import load_ast_check as cpp_ast
 from audit_code.adapters.csharp.adapter import CsharpAdapter
+from audit_code.adapters.csharp.spec import SPEC as CSHARP_SPEC
+from audit_code.adapters.csharp.spec import load_ast_check as csharp_ast
+from audit_code.adapters.css.spec import SPEC as CSS_SPEC
 from audit_code.adapters.dart.adapter import DartAdapter
+from audit_code.adapters.dart.spec import SPEC as DART_SPEC
 from audit_code.adapters.elixir.adapter import ElixirAdapter
+from audit_code.adapters.elixir.spec import SPEC as ELIXIR_SPEC
 from audit_code.adapters.go.adapter import GoAdapter
+from audit_code.adapters.go.spec import SPEC as GO_SPEC
+from audit_code.adapters.go.spec import load_ast_check as go_ast
 from audit_code.adapters.haskell.adapter import HaskellAdapter
+from audit_code.adapters.haskell.spec import SPEC as HASKELL_SPEC
 from audit_code.adapters.html.adapter import HtmlAdapter
 from audit_code.adapters.java.adapter import JavaAdapter
+from audit_code.adapters.java.spec import SPEC as JAVA_SPEC
+from audit_code.adapters.java.spec import load_ast_check as java_ast
 from audit_code.adapters.javascript.adapter import JavaScriptAdapter
+from audit_code.adapters.javascript.spec import SPEC as JAVASCRIPT_SPEC
+from audit_code.adapters.javascript.spec import load_ast_check as javascript_ast
 from audit_code.adapters.kotlin.adapter import KotlinAdapter
+from audit_code.adapters.kotlin.spec import SPEC as KOTLIN_SPEC
+from audit_code.adapters.kotlin.spec import load_ast_check as kotlin_ast
 from audit_code.adapters.lua.adapter import LuaAdapter
+from audit_code.adapters.lua.spec import SPEC as LUA_SPEC
 from audit_code.adapters.ocaml.adapter import OCamlAdapter
+from audit_code.adapters.ocaml.spec import SPEC as OCAML_SPEC
+from audit_code.adapters.ocaml.spec import load_ast_check as ocaml_ast
 from audit_code.adapters.php.adapter import PhpAdapter
+from audit_code.adapters.php.spec import SPEC as PHP_SPEC
+from audit_code.adapters.php.spec import load_ast_check as php_ast
 from audit_code.adapters.python.adapter import PythonAdapter
 from audit_code.adapters.ruby.adapter import RubyAdapter
+from audit_code.adapters.ruby.spec import SPEC as RUBY_SPEC
 from audit_code.adapters.rust.adapter import RustAdapter
+from audit_code.adapters.rust.spec import SPEC as RUST_SPEC
+from audit_code.adapters.rust.spec import load_ast_check as rust_ast
 from audit_code.adapters.scala.adapter import ScalaAdapter
+from audit_code.adapters.scala.spec import SPEC as SCALA_SPEC
 from audit_code.adapters.sql.adapter import SqlAdapter
+from audit_code.adapters.sql.spec import SPEC as SQL_SPEC
 from audit_code.adapters.swift.adapter import SwiftAdapter
+from audit_code.adapters.swift.spec import SPEC as SWIFT_SPEC
+from audit_code.adapters.swift.spec import load_ast_check as swift_ast
+from audit_code.adapters.yaml.spec import SPEC as YAML_SPEC
 from audit_code.adapters.zig.adapter import ZigAdapter
+from audit_code.adapters.zig.spec import SPEC as ZIG_SPEC
 
 LANGUAGES: tuple[Language, ...] = (
     Language("python", PythonAdapter),
-    Language("javascript", JavaScriptAdapter),
-    Language("java", JavaAdapter),
-    Language("go", GoAdapter),
-    Language("rust", RustAdapter),
-    Language("csharp", CsharpAdapter),
-    Language("cpp", CppAdapter),
+    Language(
+        "javascript",
+        JavaScriptAdapter,
+        spec=JAVASCRIPT_SPEC,
+        aliases=("typescript",),
+        load_ast=javascript_ast,
+    ),
+    Language("java", JavaAdapter, spec=JAVA_SPEC, load_ast=java_ast),
+    Language("go", GoAdapter, spec=GO_SPEC, load_ast=go_ast),
+    Language("rust", RustAdapter, spec=RUST_SPEC, load_ast=rust_ast),
+    Language("csharp", CsharpAdapter, spec=CSHARP_SPEC, load_ast=csharp_ast),
+    Language("cpp", CppAdapter, spec=CPP_SPEC, aliases=("c",), load_ast=cpp_ast),
     Language("html", HtmlAdapter),
-    Language("sql", SqlAdapter),
-    Language("kotlin", KotlinAdapter),
-    Language("swift", SwiftAdapter),
-    Language("php", PhpAdapter),
-    Language("ruby", RubyAdapter),
-    Language("dart", DartAdapter),
-    Language("scala", ScalaAdapter),
-    Language("elixir", ElixirAdapter),
-    Language("zig", ZigAdapter),
-    Language("lua", LuaAdapter),
-    Language("haskell", HaskellAdapter),
-    Language("ocaml", OCamlAdapter),
+    Language("sql", SqlAdapter, spec=SQL_SPEC),
+    Language("kotlin", KotlinAdapter, spec=KOTLIN_SPEC, load_ast=kotlin_ast),
+    Language("swift", SwiftAdapter, spec=SWIFT_SPEC, load_ast=swift_ast),
+    Language("php", PhpAdapter, spec=PHP_SPEC, load_ast=php_ast),
+    Language("ruby", RubyAdapter, spec=RUBY_SPEC),
+    Language("dart", DartAdapter, spec=DART_SPEC),
+    Language("scala", ScalaAdapter, spec=SCALA_SPEC),
+    Language("elixir", ElixirAdapter, spec=ELIXIR_SPEC),
+    Language("zig", ZigAdapter, spec=ZIG_SPEC),
+    Language("lua", LuaAdapter, spec=LUA_SPEC),
+    Language("haskell", HaskellAdapter, spec=HASKELL_SPEC),
+    Language("ocaml", OCamlAdapter, spec=OCAML_SPEC, load_ast=ocaml_ast),
+    # Spec only: scanned by the polyglot engine, no adapter of their own.
+    Language("css", spec=CSS_SPEC),
+    Language("yaml", spec=YAML_SPEC),
 )

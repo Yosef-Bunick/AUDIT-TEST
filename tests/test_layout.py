@@ -32,7 +32,6 @@ FLAT_ENGINES = (
     "gate",
     "graph",
     "phd",
-    "polyglot",
     "profiler",
     "prune",
     "quality",
@@ -48,17 +47,7 @@ KNOWN_IMPORT_LEAKS = {
     ("callgraph.py", "ocaml"),  # phase 6: call-graph loader hook
     ("cli/commands/bottleneck.py", "ocaml"),  # phase 6: bottleneck hook
     ("profiler.py", "ocaml"),  # phase 6: profile hook
-    # phase 4: AST checks come from the registry instead
-    ("polyglot.py", "cpp"),
-    ("polyglot.py", "csharp"),
-    ("polyglot.py", "go"),
-    ("polyglot.py", "java"),
-    ("polyglot.py", "javascript"),
-    ("polyglot.py", "kotlin"),
-    ("polyglot.py", "ocaml"),
-    ("polyglot.py", "php"),
-    ("polyglot.py", "rust"),
-    ("polyglot.py", "swift"),
+    ("graph.py", "ocaml"),  # phase 7: OCaml import parser -> adapters/ocaml
 }
 
 # (file, extension literal) inside cli/ and engines/.
@@ -157,7 +146,7 @@ def test_registry_covers_every_adapter_folder():
         for p in (PKG / "adapters").iterdir()
         if p.is_dir() and (p / "adapter.py").exists()
     }
-    assert folders == NAMES
+    assert folders == {lang.name for lang in LANGUAGES if lang.adapter}
 
 
 def test_all_adapters_follow_registry_order():

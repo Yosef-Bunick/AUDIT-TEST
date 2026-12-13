@@ -349,7 +349,7 @@ def profile_project(
 def _profile_ocaml(acc: _Accumulator, root: Path, enc: str) -> None:
     """Fold every OCaml ``.ml`` into *acc* via the tree-sitter walk, so
     ``profile`` / ``compare`` size OCaml projects like Python ones."""
-    from audit_code import polyglot
+    from audit_code.engines.polyglot import engine as polyglot
 
     files = [p for p in polyglot.detect(root).get("ocaml", []) if p.suffix == ".ml"]
     if not files:
@@ -402,7 +402,8 @@ def audit_high_counts(project: Path | str) -> dict:
     Imported lazily so the fast, pure-AST profiling path never pays the cost of
     (or depends on) the subprocess-driven audit modules unless asked.
     """
-    from audit_code import phd, polyglot, wiring
+    from audit_code import phd, wiring
+    from audit_code.engines.polyglot import engine as polyglot
 
     project = Path(project)
     w = wiring.run(project)

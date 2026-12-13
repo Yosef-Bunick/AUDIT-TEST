@@ -21,7 +21,6 @@ from audit_code import (
     deps,
     encoding_check,
     phd,
-    polyglot,
     quality,
     runtime,
     suite,
@@ -32,6 +31,7 @@ from audit_code.adapters.base import run_tool, which
 from audit_code.core.audit_shared import force_utf8_streams
 from audit_code.core.config import EXCLUDE_DIRS, FULL_SUITE_TIMEOUT
 from audit_code.core.models import AuditResult, AuditStatus
+from audit_code.engines.polyglot import engine as polyglot
 from audit_code.profiles import load as profile_load
 
 # Native linters keyed by the adapter language that triggers them. Dispatched
