@@ -68,6 +68,12 @@ Auto-detected per-language. Only run when the language is detected in the projec
 | Haskell | hlint | `hlint .` |
 | OCaml | ocamlformat | `dune build @fmt` (SKIP without `.ocamlformat`) |
 
+Not a linter, but dispatched the same way for OCaml: **opam-osv** checks every
+package pinned in `*.opam.locked` / `dune.lock/*.pkg` against
+[OSV](https://osv.dev) (ecosystem `opam`, the OCaml security team's OSEC
+advisories) — HIGH per vulnerable pin. One HTTPS request to api.osv.dev; SKIP
+without a lockfile, when offline, or with `AUDIT_NO_NETWORK=1`.
+
 24 native linters across 18 languages. The first 13 rows have dedicated CLI
 flags (`--eslint`, `--clippy`, …); the newer eleven (phpstan → ocamlformat) have **no
 dedicated flag** — they auto-dispatch whenever their language is detected,

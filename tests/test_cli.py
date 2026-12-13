@@ -164,6 +164,63 @@ def test_is_gate_mode(monkeypatch, argv, expected):
     assert cli._is_gate_mode() is expected
 
 
+# ── graph honours --path (it used to always walk the cwd) ──
+
+
+def _graph_project(tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "a.py").write_text(
+        "import b\n\ndef main():\n    helper()\n\n" "def helper():\n    pass\n",
+        encoding="utf-8",
+    )
+    (proj / "b.py").write_text("X = 1\n", encoding="utf-8")
+    (proj / "pyproject.toml").write_text("", encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "a.py").write_text("import decoy\n", encoding="utf-8")
+    (elsewhere / "decoy.py").write_text("", encoding="utf-8")
+    (elsewhere / "pyproject.toml").write_text("", encoding="utf-8")
+    return proj, elsewhere
+
+
+def _run_graph(monkeypatch, capsys, cwd, argv):
+    monkeypatch.chdir(cwd)
+    monkeypatch.setattr(sys, "argv", ["audit-code", "graph", *argv])
+    with pytest.raises(SystemExit) as exc:
+        cli._handle_graph()
+    return exc.value.code, capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flag", ["--path", "-p"])
+def test_graph_uses_path_not_cwd(tmp_path, monkeypatch, capsys, flag):
+    proj, elsewhere = _graph_project(tmp_path)
+    code, out = _run_graph(
+        monkeypatch, capsys, elsewhere, ["a.py", "+1", flag, str(proj), "--json"]
+    )
+    assert code == EXIT_PASS
+    assert "b.py" in out and "decoy" not in out
+
+
+def test_graph_def_uses_path(tmp_path, monkeypatch, capsys):
+    proj, elsewhere = _graph_project(tmp_path)
+    code, out = _run_graph(
+        monkeypatch, capsys, elsewhere, ["--path", str(proj), "a.py", "--def", "main"]
+    )
+    assert code == EXIT_PASS and "helper" in out
+
+
+def test_graph_without_path_still_uses_cwd(tmp_path, monkeypatch, capsys):
+    proj, elsewhere = _graph_project(tmp_path)
+    code, out = _run_graph(monkeypatch, capsys, elsewhere, ["a.py", "+1", "--json"])
+    assert code == EXIT_PASS and "decoy" in out
+
+
+def test_pop_path_arg_keeps_step_flags():
+    rest, root = cli._pop_path_arg(["a.py", "-3", "-p", "X", "+2", "--json"])
+    assert root == "X" and rest == ["a.py", "-3", "+2", "--json"]
+
+
 # ── target resolution (project.py) ──
 
 

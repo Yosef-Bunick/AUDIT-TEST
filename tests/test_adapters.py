@@ -379,3 +379,25 @@ def test_ocaml_dune_failure_fails_closed(tmp_path, monkeypatch):
     result = OCamlAdapter.syntax_check(tmp_path)
     assert result.status == AuditStatus.FAIL
     assert result.findings[0].file == "a.ml" and result.findings[0].line == 1
+
+
+def test_dune_parse_real_output_with_wrapped_messages():
+    # Shape taken from dune's own cram tests (core/dune-warnings.t).
+    out = (
+        'File "dune", line 1, characters 41-57:\n'
+        "1 | (executable (name main) (flags :standard %{dune-warnings}))\n"
+        "                                             ^^^^^^^^^^^^^^^^\n"
+        "Error: %{dune-warnings} is only available since version 3.21 of the dune\n"
+        "language. Please update your dune-project file to have (lang dune 3.21).\n"
+        'File "main.ml", line 1, characters 8-23:\n'
+        "1 | let f = function 0 -> 1\n"
+        "            ^^^^^^^^^^^^^^^\n"
+        "Error (warning 8 [partial-match]): this pattern-matching is not exhaustive.\n"
+        "  Here is an example of a case that is not matched: 1\n"
+        "-> required by _build/default/main.exe\n"
+    )
+    cfg, warn = parse_dune_errors(out)
+    assert cfg[:2] == ("dune", 1) and cfg[3] is False
+    assert cfg[2].endswith("(lang dune 3.21).")
+    assert warn[:2] == ("main.ml", 1) and warn[3] is True
+    assert warn[2].endswith("not matched: 1") and "required by" not in warn[2]

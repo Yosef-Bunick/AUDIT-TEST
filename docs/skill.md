@@ -58,6 +58,7 @@ audit-test graph cli.py +5            # 5 downstream
 audit-test graph cli.py -3            # 3 upstream
 audit-test graph cli.py +5 -3         # both directions
 audit-test graph cli.py +5 -3 --json  # machine-readable
+audit-test graph cli.py -p <dir>      # another project (default: cwd)
 ```
 
 Graph walks 11 languages (Python, JS/TS, Rust, Go, Java, Kotlin, Swift, PHP,

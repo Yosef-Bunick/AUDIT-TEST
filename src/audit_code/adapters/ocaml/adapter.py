@@ -18,6 +18,10 @@ _LOC = re.compile(r'^File "(?P<file>[^"]+)", line (?P<line>\d+)')
 # `Error (warning N ...)` / `Error (alert ...)`: a warning the dev profile
 # promotes to an error. The code type-checks; only the profile's strictness
 # rejects it, so it is reported below a real compile error.
+# Lines that end a wrapped error message: dune's "-> required by" trail,
+# hints, the cram-style exit code, and progress/status lines.
+_MSG_END = re.compile(r"^(?:->|Hint:|\[\d+\]|Warning|Done:|Leaving directory)")
+_MAX_MSG = 300
 _ERR = re.compile(r"^Error(?P<promoted> \([^)]*\))?:\s*(?P<msg>.*)$")
 
 
@@ -29,11 +33,13 @@ def parse_dune_errors(
     errors: list[tuple[str | None, int | None, str, bool]] = []
     file: str | None = None
     line: int | None = None
+    open_msg = False  # the last error's message may wrap onto following lines
     for raw in output.splitlines():
         text = raw.strip()
         loc = _LOC.match(text)
         if loc:
             file, line = loc.group("file"), int(loc.group("line"))
+            open_msg = False
             continue
         err = _ERR.match(text)
         if err:
@@ -41,6 +47,14 @@ def parse_dune_errors(
                 (file, line, err.group("msg") or text, bool(err.group("promoted")))
             )
             file = line = None
+            open_msg = True
+            continue
+        if open_msg and text and not _MSG_END.match(text):
+            f, ln, msg, promoted = errors[-1]
+            if len(msg) < _MAX_MSG:
+                errors[-1] = (f, ln, f"{msg} {text}", promoted)
+        else:
+            open_msg = False
     return errors
 
 

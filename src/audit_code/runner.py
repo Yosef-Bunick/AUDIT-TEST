@@ -55,7 +55,10 @@ LANGUAGE_LINTERS: dict[str, list[tuple[str, str]]] = {
     "zig": [("zig-fmt", "zig fmt")],
     "lua": [("luacheck", "Luacheck")],
     "haskell": [("hlint", "HLint")],
-    "ocaml": [("ocamlformat", "ocamlformat (dune @fmt)")],
+    "ocaml": [
+        ("ocamlformat", "ocamlformat (dune @fmt)"),
+        ("opam-osv", "opam dependency CVE scan (OSV)"),
+    ],
 }
 
 

@@ -1691,3 +1691,34 @@ def test_ocaml_detected_by_extension(tmp_path):
     (tmp_path / "a.ml").write_text("let x = 1\n", encoding="utf-8")
     (tmp_path / "a.mli").write_text("val x : int\n", encoding="utf-8")
     assert len(polyglot.detect(tmp_path)["ocaml"]) == 2
+
+
+def test_ocaml_blocking_sleep_only_in_async_files(tmp_path):
+    lwt = _run(
+        tmp_path,
+        "runtime",
+        "ocaml",
+        "srv.ml",
+        "let tick () = Unix.sleepf 0.5; Lwt.return_unit\n",
+    )
+    assert "poly-ocaml-blocking-in-async" in _ids(lwt)
+    plain = _run(tmp_path, "runtime", "ocaml", "cli.ml", "let wait () = Unix.sleep 1\n")
+    assert "poly-ocaml-blocking-in-async" not in _ids(plain)
+
+
+def test_collect_dead_symbols_covers_portable_languages(tmp_path):
+    (tmp_path / "dune").write_text("(executable (name main))\n", encoding="utf-8")
+    (tmp_path / "main.ml").write_text(
+        "let forgotten_case x = x\nlet () = print_int 1\n", encoding="utf-8"
+    )
+    (tmp_path / "main.go").write_text(
+        "package main\n\nfunc unusedHelper() {}\n\nfunc main() {}\n",
+        encoding="utf-8",
+    )
+    dead = polyglot.collect_dead_symbols(tmp_path)
+    by_lang = {(d["kind"], d["name"]) for d in dead}
+    assert ("ocaml", "forgotten_case") in by_lang
+    assert {d["kind"] for d in polyglot.collect_dead_symbols(tmp_path, ["ocaml"])} == {
+        "ocaml"
+    }
+    assert all({"name", "file", "line", "kind"} <= d.keys() for d in dead)
