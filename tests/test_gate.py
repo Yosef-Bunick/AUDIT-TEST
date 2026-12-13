@@ -196,21 +196,17 @@ def test_ocaml_g3_flags_changed_code_never_run(tmp_path):
     assert ok is False and "absent from coverage" in detail
 
 
-def test_ocaml_g4_kills_and_survivors(tmp_path, monkeypatch):
-    f = tmp_path / "lib.ml"
-    f.write_text("let pos x = x > 0\nlet flag = true\n", encoding="utf-8")
-    original = f.read_bytes()
-    seen = []
-
-    def fake_run(cmd, cwd, timeout=300, env=None):
-        text = f.read_text(encoding="utf-8")
-        seen.append(text)
-        return (1 if "<=" in text else 0), ""  # only the comparison is tested
-
-    monkeypatch.setattr(gate, "_run", fake_run)
-    ok, detail, survivors = gate._ocaml_g4(tmp_path, {"lib.ml": None}, 60)
-    assert f.read_bytes() == original  # every mutant is reverted
-    assert len(seen) == 2  # `>` and `true` (0 is never off-by-one'd, as in Python)
-    assert detail.startswith("1/2 mutants killed") and ok is False
-    assert any("[true -> false]" in s for s in survivors)
-    assert gate._ocaml_g4(tmp_path, {"lib.ml": {99}}, 60)[0] is None
+def test_ocaml_g4_judges_mutaml_results_on_changed_lines():
+    results = [  # (file, line, replacement, killed) as adapters.ocaml.mutaml gives
+        ("lib.ml", 1, "x <= 0", True),
+        ("lib.ml", 2, "false", False),
+        ("lib.ml", 9, "y - 1", False),  # not a changed line: ignored
+        ("other.ml", 1, "0", False),  # not a changed file: ignored
+    ]
+    ok, detail, survivors = gate._ocaml_g4(results, {"lib.ml": {1, 2}}, 60)
+    assert ok is False and detail.startswith("1/2 mutants killed (50%, Mutaml)")
+    assert survivors == ["lib.ml:2 [false] mutant SURVIVED"]
+    ok, _detail, _s = gate._ocaml_g4(results, {"lib.ml": {1}}, 60)
+    assert ok is True
+    ok, detail, _s = gate._ocaml_g4(results, {"lib.ml": {42}}, 60)
+    assert ok is None and "none of its 4 mutants" in detail

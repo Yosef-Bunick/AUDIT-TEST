@@ -1,5 +1,6 @@
-"""OCaml coverage (bisect_ppx) and mutation sites — the toolchain side of the
-gate's G3/G4 and the ``ocaml-coverage`` step, OCaml's counterpart of Q5.
+"""OCaml coverage (bisect_ppx) — the toolchain side of the gate's G3 and the
+``ocaml-coverage`` step, OCaml's counterpart of Q5. (Mutation testing — G4
+and ``ocaml-mutation`` — goes through Mutaml: see ``mutaml.py``.)
 
 Coverage needs the project to opt in — a dune stanza with
 ``(instrumentation (backend bisect_ppx))`` — plus ``dune`` and
@@ -7,10 +8,6 @@ Coverage needs the project to opt in — a dune stanza with
 bisect_ppx`` writes ``.coverage`` files and ``bisect-ppx-report cobertura``
 turns them into standard Cobertura XML, read here as ``{file: {line: hits}}``.
 Any missing piece is reported as a reason string, never as coverage.
-
-Mutation sites are type-preserving swaps on tree-sitter nodes (comparisons,
-``&&``/``||``, ``+``/``-``, ``true``/``false``, integer off-by-one), so a
-mutant still compiles and only the tests can kill it.
 """
 
 import os
@@ -21,6 +18,7 @@ from pathlib import Path
 import tree_sitter as ts
 import tree_sitter_ocaml as tsocaml
 
+from audit_code.adapters.ocaml.dune_files import dune_files, strip_comments
 from audit_code.adapters.ocaml.phd import _is_function_binding, _walk
 
 _PARSER = ts.Parser(ts.Language(tsocaml.language_ocaml()))
@@ -28,13 +26,6 @@ _INSTRUMENTED = re.compile(r"\(\s*instrumentation\b[^;]*?\(\s*backend\s+bisect_p
 _CLASS = re.compile(r'<class\b[^>]*\bfilename="([^"]+)"')
 _NUMBER = re.compile(r'\bnumber="(\d+)"')
 _HITS = re.compile(r'\bhits="(\d+)"')
-_SWAP = {
-    "<": ">=", ">=": "<", ">": "<=", "<=": ">",
-    "=": "<>", "<>": "=", "==": "!=", "!=": "==",
-    "&&": "||", "||": "&&", "+": "-", "-": "+",
-    "true": "false", "false": "true",
-}  # fmt: skip
-_SKIP_DIRS = {"_build", "_opam", ".git"}
 
 
 def is_test_file(rel: str) -> bool:
@@ -49,13 +40,12 @@ def is_test_file(rel: str) -> bool:
 
 def instrumented(root: Path) -> bool:
     """Does any dune file opt in to bisect_ppx instrumentation?"""
-    for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in _SKIP_DIRS]
-        if "dune" in filenames:
-            text = Path(dirpath, "dune").read_text(encoding="utf-8", errors="replace")
-            if _INSTRUMENTED.search(re.sub(r";[^\n]*", "", text)):
-                return True
-    return False
+    return any(
+        _INSTRUMENTED.search(
+            strip_comments(p.read_text(encoding="utf-8", errors="replace"))
+        )
+        for p in dune_files(root)
+    )
 
 
 def parse_cobertura(xml: str) -> dict[str, dict[int, int]]:
@@ -124,26 +114,6 @@ def function_spans(src: bytes) -> list[tuple[str, int, int]]:
     return spans
 
 
-def mutation_sites(
-    src: bytes, lines: set[int] | None
-) -> list[tuple[int, int, str, int]]:
-    """``(start_byte, end_byte, replacement, line)`` on *lines* (None = all)."""
-    sites = []
-    for n in _walk(_PARSER.parse(src).root_node):
-        line = n.start_point[0] + 1
-        if lines is not None and line not in lines:
-            continue
-        text = src[n.start_byte : n.end_byte].decode("utf-8", "replace")
-        if n.type in ("rel_operator", "and_operator", "or_operator", "add_operator"):
-            if text in _SWAP:
-                sites.append((n.start_byte, n.end_byte, _SWAP[text], line))
-        elif n.type == "boolean" and text in _SWAP:
-            sites.append((n.start_byte, n.end_byte, _SWAP[text], line))
-        elif n.type == "number" and text.isdigit() and 0 < int(text) < 1000:
-            sites.append((n.start_byte, n.end_byte, str(int(text) + 1), line))
-    return sites
-
-
 def uncovered(root: Path, cov: dict, ml_src: dict):
     """Changed (or, with ``None`` line sets, all) code that never ran.
 
@@ -171,35 +141,3 @@ def uncovered(root: Path, cov: dict, ml_src: dict):
         if dead:
             dead_lines[rel] = dead
     return functions, dead_lines, absent
-
-
-def mutation_test(root: Path, ml_src: dict, run, cap: int):
-    """Inject each mutant on *ml_src* lines, run ``dune test``, revert.
-
-    *run(cmd, cwd)* → ``(rc, output)``; rc 0 means the tests passed with the
-    mutant in place (it SURVIVED); anything else — a failing test, a mutant
-    that no longer builds, a timeout — kills it. Returns ``(killed, survivors)``
-    with survivors as ``(rel, line, was, now)``, or ``None`` with no sites.
-    """
-    mutants = []
-    for rel, lines in sorted(ml_src.items()):
-        src = (root / rel).read_bytes()
-        mutants += [(rel, *site) for site in mutation_sites(src, lines)]
-    if not mutants:
-        return None
-    killed = 0
-    survivors: list[tuple[str, int, str, str]] = []
-    for rel, start, end, repl, line in mutants[:cap]:
-        f = root / rel
-        original = f.read_bytes()
-        try:
-            f.write_bytes(original[:start] + repl.encode() + original[end:])
-            rc, _out = run(["dune", "test", "--root", "."], root)
-        finally:
-            f.write_bytes(original)
-        if rc == 0:
-            was = original[start:end].decode("utf-8", "replace")
-            survivors.append((rel, line, was, repl))
-        else:
-            killed += 1
-    return killed, survivors

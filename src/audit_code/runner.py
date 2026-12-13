@@ -58,6 +58,7 @@ LANGUAGE_LINTERS: dict[str, list[tuple[str, str]]] = {
     "ocaml": [
         ("ocamlformat", "ocamlformat (dune @fmt)"),
         ("opam-osv", "opam dependency CVE scan (OSV)"),
+        ("opam-deps", "dune libraries missing from *.opam depends"),
         ("ocaml-coverage", "OCaml functions never run (bisect_ppx)"),
     ],
 }

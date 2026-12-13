@@ -543,3 +543,52 @@ def test_compare_audit_counts_ocaml_high(tmp_path):
 
     counts = profiler.audit_high_counts(_ocaml_project(tmp_path / "ml"))
     assert counts["phd_high"] >= 1  # Sys.command → poly-shell-exec (HIGH)
+
+
+def test_ocaml_chrome_trace_ranks_spawned_processes():
+    from audit_code.adapters.ocaml.runtime_profile import parse_chrome_trace
+
+    events = (
+        '[{"cat":"process","name":"finish","ph":"X","ts":1,"dur":2500000,'
+        '"args":{"prog":"/x/_build/default/test/t.exe","process_args":["-q"],"dir":"_build/default/test"}},'
+        '{"cat":"process","name":"finish","ph":"X","ts":2,"dur":40000,'
+        '"args":{"prog":"/usr/bin/ocamlopt.opt","process_args":["-c","a.ml"]}},'
+        '{"cat":"rules","name":"load","ph":"X","ts":3,"dur":9000000},'
+        '{"cat":"process","name":"start","ph":"i","ts":4}]'
+    )
+    procs = parse_chrome_trace(events)
+    assert [p["command"] for p in procs] == ["t.exe -q", "ocamlopt.opt -c a.ml"]
+    assert procs[0]["sec"] == 2.5
+    # old dune: one JSON event per line, no `cat`
+    lines = '{"name":"t.exe","ph":"X","ts":1,"dur":1000000,"args":{}},\n{"bad"\n'
+    assert parse_chrome_trace(lines) == [{"command": "t.exe", "dir": "", "sec": 1.0}]
+    assert parse_chrome_trace('{"traceEvents": []}') == []
+
+
+def test_ocaml_dune_test_timing_reads_csexp_via_trace_cat(tmp_path, monkeypatch):
+    import shutil
+
+    from pathlib import Path
+
+    from audit_code.adapters.ocaml import runtime_profile as mlprof
+
+    monkeypatch.setattr(shutil, "which", lambda n: None)
+    assert mlprof.dune_test_timing(tmp_path, None)[0] is None  # no dune
+    monkeypatch.setattr(shutil, "which", lambda n: n)
+    assert "dune-project" in mlprof.dune_test_timing(tmp_path, None)[1]
+    (tmp_path / "dune-project").write_text("(lang dune 3.22)\n", encoding="utf-8")
+    calls = []
+
+    def fake_run(cmd, cwd, timeout):
+        calls.append(cmd[:3])
+        if cmd[1] == "test":
+            Path(cmd[cmd.index("--trace-file") + 1]).write_text(
+                "(process finish ...)", encoding="utf-8"  # csexp, not JSON
+            )
+            return 1, ""
+        return 0, '[{"cat":"process","dur":3000000,"args":{"prog":"t.exe"}}]'
+
+    timing, note = mlprof.dune_test_timing(tmp_path, fake_run)
+    assert calls == [["dune", "test", "--root"], ["dune", "trace", "cat"]]
+    assert timing["processes"][0]["command"] == "t.exe" and timing["suite_exit"] == 1
+    assert note == "note: `dune test` exited 1"

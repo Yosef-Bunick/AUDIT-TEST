@@ -276,10 +276,10 @@ equivalent exists: G0 parses each changed file with the tree-sitter grammar
 with your changes, and G2 runs `dune test` — failing closed when dune or
 `dune-project` is missing. G3 runs the suite under bisect_ppx (projects that opt
 in with `(instrumentation (backend bisect_ppx))`) and fails on changed functions
-or lines that never execute; G4 injects type-preserving mutants into the
-changed lines (comparisons, `&&`/`||`, `+`/`-`, `true`/`false`, off-by-one) and
-re-runs `dune test`. Anything that cannot run is listed as NOT proven in the
-verdict — never counted as a pass.
+or lines that never execute; G4 runs [Mutaml](https://github.com/jmid/mutaml)
+(projects that opt in with `(instrumentation (backend mutaml))`) and judges the
+mutants that land on the changed lines against `--kill`. Anything that cannot
+run is listed as NOT proven in the verdict — never counted as a pass.
 
 ### Project profiling
 
@@ -483,6 +483,9 @@ audit-test bottle --json out.json     # machine-readable findings
 
 OCaml projects get the same static scan from the OCaml AST pass: BOTTLE2 is a
 blocking call inside an Lwt/Eio function, BOTTLE1 a sequential `Lwt_list.*_s`.
+On a dune project `bottle tests` runs `dune test --force` with a trace file and
+ranks the slowest commands it spawned (test executables, compiler steps) — no
+scalene needed (dune 3.22+'s csexp trace is converted with `dune trace cat`).
 
 The runtime profile needs `pip install scalene` and reports the top-15 lines
 by CPU % / peak memory. Exit code is 1 when any BOTTLE2 (HIGH) finding exists.
@@ -602,6 +605,10 @@ also what `bottle` reports as BOTTLE2 / BOTTLE1 for OCaml. Dependencies
 pinned in `*.opam.locked` / `dune.lock/` are checked against the OSV database
 (OCaml's OSEC advisories) by the `opam-osv` step — the OCaml counterpart of
 pip-audit; SKIP without a lockfile or network (`AUDIT_NO_NETWORK=1` disables).
+The `opam-deps` step is the counterpart of `deps`: every library a dune
+`(libraries …)` / `(pps …)` field uses must be declared in a `*.opam`
+`depends` — MEDIUM in shipped stanzas, INFO in dev-only ones (benchmarks,
+examples).
 
 Restrict detection with `[audit] languages = ["python", "go"]` in
 `audit-code.toml` (empty list = auto-detect all).
@@ -777,7 +784,7 @@ Grep the codebase for the current list, or see [ROADMAP.md](ROADMAP.md#needs-fix
 | Zig | `zig fmt` |
 | Lua | `luacheck` |
 | Haskell | `hlint` |
-| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network), `ocaml-coverage` functions never run under `dune test` (bisect_ppx; OCaml's Q5), opt-in `ocaml-mutation` (`audit-test ocaml-mutation`; surviving mutants as INFO, OCaml's Q8) |
+| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network), `opam-deps` undeclared dune libraries, `ocaml-coverage` functions never run under `dune test` (bisect_ppx; OCaml's Q5), opt-in `ocaml-mutation` (`audit-test ocaml-mutation`; runs Mutaml, surviving mutants as INFO, OCaml's Q8) |
 
 Plus **MegaLinter** as an opt-in umbrella scan (`audit-test megalinter`) —
 thorough but slow, so it never runs by default.

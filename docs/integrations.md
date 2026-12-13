@@ -78,9 +78,16 @@ without a lockfile, when offline, or with `AUDIT_NO_NETWORK=1`.
 `dune runtest --instrument-with bisect_ppx` and flags (MEDIUM) every non-test
 function whose instrumented lines all have zero hits — SKIP unless a dune
 stanza has `(instrumentation (backend bisect_ppx))` and `bisect-ppx-report` is
-installed. **ocaml-mutation** is OCaml's Q8 and, like MegaLinter, opt-in only
-(`audit-test ocaml-mutation`): it mutates non-test `.ml` code (capped at 60
-mutants), re-runs `dune test` per mutant and reports survivors as INFO. Neither
+installed. **opam-deps** checks that every library used in a dune `(libraries …)`
+or `(pps …)` field (mapped to its package: `lwt.unix` → `lwt`) is declared in a
+`*.opam` `depends`/`depopts` — MEDIUM in stanzas that ship (`public_name`,
+`package`, tests), INFO in dev-only ones; project-local and compiler libraries
+are exempt. **ocaml-mutation** is OCaml's Q8 and, like MegaLinter, opt-in only
+(`audit-test ocaml-mutation`): it runs [Mutaml](https://github.com/jmid/mutaml)
+— one build with `--instrument-with mutaml`, then `mutaml-runner` over every
+`(test)` executable — reads `mutaml-report.json` and reports each mutant the
+tests did not catch as INFO. SKIP without `mutaml-runner` or a stanza with
+`(instrumentation (backend mutaml))`. Neither
 opt-in module is switched on by `--skip`.
 
 24 native linters across 18 languages. The first 13 rows have dedicated CLI

@@ -55,7 +55,9 @@ def _load_project_excludes(root: Path) -> set[str]:
     return extras
 
 
-def run_tool(cmd: list, cwd: Path, timeout: int = TOOL_TIMEOUT) -> tuple[int, str, str]:
+def run_tool(
+    cmd: list, cwd: Path, timeout: int = TOOL_TIMEOUT, env: dict | None = None
+) -> tuple[int, str, str]:
     """Run an external tool; returns (rc, stdout, stderr). Never raises."""
     try:
         proc = subprocess.run(
@@ -66,6 +68,7 @@ def run_tool(cmd: list, cwd: Path, timeout: int = TOOL_TIMEOUT) -> tuple[int, st
             encoding="utf-8",
             errors="replace",
             timeout=timeout,
+            env=env,
         )
         return proc.returncode, proc.stdout or "", proc.stderr or ""
     except subprocess.TimeoutExpired:

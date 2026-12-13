@@ -461,9 +461,9 @@ def _run_g2_g3(shadow, changed, verdicts):  # audit: ok (gate orchestrator)
 # The same ladder where a toolchain-free equivalent exists: G0 via the
 # tree-sitter grammar, G1 via the portable OCaml rules (wiring/phd/runtime,
 # incl. the AST pass) at HEAD vs with-changes, G2 via `dune test`, G3 via
-# bisect_ppx coverage (when the project opts in), G4 via type-preserving
-# mutants on the changed lines re-run under `dune test`. Whatever cannot run
-# is reported as NOT proven — never counted as a pass.
+# bisect_ppx coverage and G4 via Mutaml, each when the project opts in with
+# the matching (instrumentation (backend …)). Whatever cannot run is reported
+# as NOT proven — never counted as a pass.
 
 _ML_EXT = (".ml", ".mli")
 _SEV_ORDER = {"HIGH": 3, "MEDIUM": 2, "INFO": 1}
@@ -538,25 +538,33 @@ def _ocaml_g3(shadow: Path, ml_src: dict, cov: dict) -> tuple[bool, str]:
     return False, " | ".join(parts[:5])
 
 
-def _ocaml_g4(shadow: Path, ml_src: dict, kill_pct: int):
-    """Type-preserving mutants on changed lines; `dune test` must fail."""
-    from audit_code.adapters.ocaml.coverage import mutation_test
+def _ocaml_g4(results: list, ml_src: dict, kill_pct: int):
+    """Judge Mutaml's results on the changed lines: (ok, detail, survivors).
 
-    res = mutation_test(
-        shadow,
-        ml_src,
-        lambda cmd, cwd: _run(cmd, cwd, timeout=MUTANT_TEST_TIMEOUT),
-        MAX_MUTANTS,
-    )
-    if res is None:
-        return None, "no mutation sites on changed lines", []
-    killed, survivors = res
-    total = killed + len(survivors)
-    rate = 100.0 * killed / total
-    lines = [
-        f"{r}:{ln} [{was} -> {now}] mutant SURVIVED" for r, ln, was, now in survivors
+    *results*: ``(file, line, replacement, killed)`` per mutant, from
+    ``adapters.ocaml.mutaml``. Mutants outside the changed lines are ignored;
+    none on them is neutral (ok=None), as for Python's G4."""
+    mine = [
+        r
+        for r in results
+        if r[0] in ml_src and (ml_src[r[0]] is None or r[1] in ml_src[r[0]])
     ]
-    return rate >= kill_pct, f"{killed}/{total} mutants killed ({rate:.0f}%)", lines
+    if not mine:
+        return (
+            None,
+            f"Mutaml placed none of its {len(results)} mutants on changed lines",
+            [],
+        )
+    killed = sum(1 for r in mine if r[3])
+    rate = 100.0 * killed / len(mine)
+    survivors = [
+        f"{f}:{ln} [{repl}] mutant SURVIVED" for f, ln, repl, k in mine if not k
+    ]
+    return (
+        rate >= kill_pct,
+        f"{killed}/{len(mine)} mutants killed ({rate:.0f}%, Mutaml)",
+        survivors,
+    )
 
 
 def _run_ocaml_gates(
@@ -622,14 +630,19 @@ def _run_ocaml_gates(
     if args.fast:
         verdicts["G4 ocaml-mutation"] = (True, "skipped (--fast)")
     else:
-        print("G4: injecting mutants into changed OCaml lines ...")
-        ok, detail, survivors = _ocaml_g4(shadow, ml_src, args.kill)
-        if ok is None:
-            verdicts["G4 ocaml-mutation"] = (True, detail)
+        print("G4: Mutaml mutation testing of the changed OCaml lines ...")
+        from audit_code.adapters.ocaml import mutaml
+
+        results, why = mutaml.run(
+            shadow, lambda cmd, cwd: _run(cmd, cwd, timeout=SUITE_TIMEOUT)
+        )
+        if results is None:
+            unproven.append(f"G4 mutation testing ({why})")
         else:
-            verdicts["G4 ocaml-mutation"] = (ok, detail)
-            for s in survivors[:8]:
-                print(f"    survivor: {s}")
+            ok, detail, survivors = _ocaml_g4(results, ml_src, args.kill)
+            verdicts["G4 ocaml-mutation"] = (ok is not False, detail)
+            for line in survivors[:8]:
+                print(f"    survivor: {line}")
     return verdicts, unproven
 
 
