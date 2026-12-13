@@ -278,7 +278,8 @@ with your changes, and G2 runs `dune test` — failing closed when dune or
 in with `(instrumentation (backend bisect_ppx))`) and fails on changed functions
 or lines that never execute; G4 runs [Mutaml](https://github.com/jmid/mutaml)
 (projects that opt in with `(instrumentation (backend mutaml))`) and judges the
-mutants that land on the changed lines against `--kill`. Anything that cannot
+mutants that land on the changed lines against `--kill` (Mutaml's runner is
+Unix-only: on native Windows G4 is reported as NOT proven). Anything that cannot
 run is listed as NOT proven in the verdict — never counted as a pass.
 
 ### Project profiling

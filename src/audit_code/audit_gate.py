@@ -466,6 +466,18 @@ def _run_g2_g3(shadow, changed, verdicts):  # audit: ok (gate orchestrator)
 # as NOT proven — never counted as a pass.
 
 _ML_EXT = (".ml", ".mli")
+
+
+def _is_ml_source(rel: str) -> bool:
+    """An OCaml source file — not a copy in dune's _build/ or a local _opam/
+    switch, which show up as untracked when a project does not ignore them."""
+    from audit_code.config import ADAPTER_EXCLUDE_DIRS
+
+    return rel.endswith(_ML_EXT) and not any(
+        part in ADAPTER_EXCLUDE_DIRS for part in Path(rel).parts
+    )
+
+
 _SEV_ORDER = {"HIGH": 3, "MEDIUM": 2, "INFO": 1}
 
 
@@ -614,7 +626,7 @@ def _run_ocaml_gates(
     ml_src = {
         rel: lines
         for rel, lines in changed.items()
-        if rel.endswith(".ml") and not is_test_file(rel)
+        if rel.endswith(".ml") and _is_ml_source(rel) and not is_test_file(rel)
     }
     if not ml_src:
         return verdicts, unproven
@@ -736,7 +748,7 @@ def main():  # audit: ok (CLI entry point)
 
     changed, deleted = _changed_files()
     py_changed = [p for p in changed if p.endswith(".py")]
-    ml_changed = [p for p in changed if p.endswith(_ML_EXT)]
+    ml_changed = [p for p in changed if _is_ml_source(p)]
     if not py_changed and not ml_changed and not deleted:
         print(
             "GATE: nothing to judge - working tree has no .py/.ml/.mli changes vs HEAD"

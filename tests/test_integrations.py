@@ -429,6 +429,7 @@ def test_ocaml_mutation_runs_mutaml_and_reports_survivors(tmp_path, monkeypatch)
     from audit_code.adapters.ocaml import mutaml
 
     _mutaml_project(tmp_path)
+    monkeypatch.setattr(mutaml, "_UNIX", True)
     monkeypatch.setattr(mutaml.shutil, "which", lambda n: n)
     calls = []
 
@@ -475,6 +476,10 @@ def test_ocaml_mutation_skips_without_mutaml(tmp_path, monkeypatch):
     from audit_code.adapters.ocaml import mutaml
 
     _mutaml_project(tmp_path)
+    monkeypatch.setattr(mutaml, "_UNIX", False)  # native Windows
+    r = ocaml_mutation.run(tmp_path)
+    assert r.status == AuditStatus.SKIP and "Unix shell" in r.stdout
+    monkeypatch.setattr(mutaml, "_UNIX", True)
     monkeypatch.setattr(
         mutaml.shutil, "which", lambda n: None if n == "mutaml-runner" else n
     )

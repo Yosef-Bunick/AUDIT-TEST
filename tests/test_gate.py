@@ -210,3 +210,14 @@ def test_ocaml_g4_judges_mutaml_results_on_changed_lines():
     assert ok is True
     ok, detail, _s = gate._ocaml_g4(results, {"lib.ml": {42}}, 60)
     assert ok is None and "none of its 4 mutants" in detail
+
+
+def test_ocaml_gate_ignores_dune_build_output():
+    """Found by a live dune run: an un-ignored _build/ showed up as changed,
+    so G0 parsed dune's binary .pp.ml copies and G3 chased build copies."""
+    assert gate._is_ml_source("lib/calc.ml")
+    assert gate._is_ml_source("lib/calc.mli")
+    assert not gate._is_ml_source("_build/default/lib/calc.pp.ml")
+    assert not gate._is_ml_source("_build/install/default/lib/calc/calc.ml")
+    assert not gate._is_ml_source("_opam/lib/foo/foo.ml")
+    assert not gate._is_ml_source("lib/calc.py")

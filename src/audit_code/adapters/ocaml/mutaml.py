@@ -13,6 +13,7 @@ G4 (results filtered to the changed lines).
 """
 
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -23,6 +24,9 @@ from audit_code.adapters.ocaml.dune_files import (
 )
 
 REPORT = "mutaml-report.json"
+# mutaml-runner shells out to Unix tools (`timeout`, `/dev/null`): verified
+# live, it cannot run under native Windows even with dune and Mutaml installed.
+_UNIX = os.name != "nt"
 
 
 def opted_in(root: Path) -> bool:
@@ -38,6 +42,8 @@ def opted_in(root: Path) -> bool:
 
 def available(root: Path) -> str:
     """'' when Mutaml can run here, else the reason it cannot."""
+    if not _UNIX:
+        return "Mutaml's runner needs a Unix shell — run under WSL, Linux or macOS"
     if not shutil.which("dune"):
         return "dune not installed"
     if not shutil.which("mutaml-runner"):
