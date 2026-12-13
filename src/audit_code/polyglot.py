@@ -20,13 +20,14 @@ product domain, and an unsupported language returns an honest SKIP.
 import os
 import re
 from collections import Counter
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 
 from audit_code.core.audit_shared import SKIP_PARTS, configured_encoding
 from audit_code.core.config import ADAPTER_EXCLUDE_DIRS
 from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.engines.polyglot.types import LangSpec, Rule
+from audit_code.engines.polyglot.types import defp as _defp
+from audit_code.engines.polyglot.types import rule as _rule
 
 # Names that are entry points / framework callbacks — defining them without a
 # local caller is normal, so they must never be flagged as dead.
@@ -54,65 +55,6 @@ _COMMON_ENTRY = frozenset(
         "index",
     }
 )
-
-
-@dataclass(frozen=True)
-class Rule:
-    """One regex-based finding rule."""
-
-    rule_id: str
-    severity: Severity
-    message: str
-    pattern: re.Pattern
-    # Skip the rule for a whole file whose text matches this (a file-level
-    # context that makes the pattern legitimate there).
-    unless_file: re.Pattern | None = None
-
-
-@dataclass(frozen=True)
-class DefPattern:
-    """How a definition of a symbol looks, and whether a match is 'public'.
-
-    ``regex`` must expose a named group ``name``. If ``public`` is set and it
-    matches the source line, the symbol is treated as exported API and never
-    flagged dead (we can only be confident about local symbols).
-    """
-
-    regex: re.Pattern
-    public: re.Pattern | None = None
-
-
-@dataclass(frozen=True)
-class LangSpec:
-    """Everything the portable scanners need to reason about one language."""
-
-    language: str
-    extensions: tuple[str, ...] = ()
-    defs: tuple[DefPattern, ...] = ()
-    phd_rules: tuple[Rule, ...] = ()
-    runtime_rules: tuple[Rule, ...] = ()
-    supports_wiring: bool = True
-    # Blanks comments (keeping newlines) before this language's own rules and
-    # the wiring scan run, so prose inside a comment is neither a finding nor
-    # a "reference". Shared rules (debt markers, secrets) still see raw text.
-    mask: Callable[[str], str] | None = None
-    # (path, corpus, root) -> True for a file whose every definition is public
-    # API (e.g. an OCaml library .ml with no .mli): wiring flags nothing there.
-    exports_all: Callable[[Path, dict[Path, str], Path], bool] | None = None
-
-
-def _rule(rule_id, severity, message, pattern, flags=0, unless_file=None) -> Rule:
-    return Rule(
-        rule_id,
-        severity,
-        message,
-        re.compile(pattern, flags),
-        re.compile(unless_file) if unless_file else None,
-    )
-
-
-def _defp(regex, public=None) -> DefPattern:
-    return DefPattern(re.compile(regex), re.compile(public) if public else None)
 
 
 # ── Shared rules (apply to every language) ───────────────────────────────────
