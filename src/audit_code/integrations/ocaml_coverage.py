@@ -11,7 +11,7 @@ without that, or without dune / bisect-ppx-report, this is an honest SKIP.
 from pathlib import Path
 
 from audit_code.adapters.base import run_tool
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 AUDIT_ID = "ocaml-coverage"
 

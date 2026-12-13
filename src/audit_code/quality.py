@@ -25,21 +25,25 @@ import tempfile
 import time
 from pathlib import Path
 
-from audit_code.audit_shared import force_utf8_streams, read_and_parse, should_audit
-from audit_code.config import (
+from audit_code.core.audit_shared import (
+    force_utf8_streams,
+    read_and_parse,
+    should_audit,
+)
+from audit_code.core.config import (
     DOC_THRESHOLD_PCT,
     MIN_FLAG_BODY_LINES,
     TOOL_TIMEOUT,
 )  # noqa: E402
-from audit_code.manifests import (
-    declared_dependencies,
-    manifest_sources,
-)
-from audit_code.models import (
+from audit_code.core.models import (
     AuditResult,
     AuditStatus,
     Finding,
     Severity,
+)
+from audit_code.manifests import (
+    declared_dependencies,
+    manifest_sources,
 )
 from audit_code.testpaths import discover_test_dirs
 
@@ -470,7 +474,7 @@ def _q4_cves(target_root, root, findings, counts, out):
     interpreter full of other projects' packages must not fail this audit.
     Config: [quality] cve_scope = "auto" (default) | "project" | "environment".
     """
-    from audit_code.config import load_project_config
+    from audit_code.core.config import load_project_config
 
     scope = str(
         (load_project_config(root).get("quality") or {}).get("cve_scope", "auto")

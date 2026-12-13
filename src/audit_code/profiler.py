@@ -21,7 +21,7 @@ import re
 import time
 from pathlib import Path
 
-from audit_code.audit_shared import (
+from audit_code.core.audit_shared import (
     SKIP_PARTS,
     configured_encoding,
     should_audit,

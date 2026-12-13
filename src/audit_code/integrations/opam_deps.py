@@ -19,8 +19,8 @@ import re
 from pathlib import Path
 
 from audit_code.adapters.ocaml.dune_files import dune_files, stanzas, strip_comments
-from audit_code.audit_shared import configured_encoding
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.audit_shared import configured_encoding
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 AUDIT_ID = "opam-deps"
 # Shipped with the compiler — never an opam dependency.

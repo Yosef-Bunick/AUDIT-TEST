@@ -7,8 +7,8 @@ Now calls audit_runtime.main() directly instead of subprocess.
 import re
 from pathlib import Path
 
-from audit_code.audit_shared import thread_capture_stdout
-from audit_code.models import (
+from audit_code.core.audit_shared import thread_capture_stdout
+from audit_code.core.models import (
     AuditResult,
     AuditStatus,
     findings_from_tuples,

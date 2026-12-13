@@ -28,7 +28,7 @@ from audit_code.adapters.go.adapter import GoAdapter
 from audit_code.adapters.java.adapter import JavaAdapter
 from audit_code.adapters.javascript.adapter import JavaScriptAdapter
 from audit_code.adapters.python.adapter import PythonAdapter
-from audit_code.models import AuditStatus
+from audit_code.core.models import AuditStatus
 
 
 class _Proc:

@@ -25,13 +25,13 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from audit_code.audit_shared import (
+from audit_code.audit_wiring import is_test
+from audit_code.core.audit_shared import (
     configured_encoding,
     force_utf8_streams,
     iter_py_files,
     parse_text,
 )
-from audit_code.audit_wiring import is_test
 
 # ── config ──────────────────────────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ _CAMEL_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
 
 def load_config(root: Path) -> dict:
     """DEFAULTS merged with the target's [callgraph] table."""
-    from audit_code.config import load_project_config
+    from audit_code.core.config import load_project_config
 
     cfg = dict(DEFAULTS)
     cfg.update(load_project_config(root).get("callgraph", {}) or {})

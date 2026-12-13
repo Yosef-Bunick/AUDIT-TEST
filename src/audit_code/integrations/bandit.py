@@ -5,7 +5,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 
 def run(target_root: Path, timeout: int = 300) -> AuditResult:

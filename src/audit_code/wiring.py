@@ -13,14 +13,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-from audit_code.audit_shared import thread_capture_stdout, utf8_subprocess_env
-from audit_code.models import (
+from audit_code.core.audit_shared import thread_capture_stdout, utf8_subprocess_env
+from audit_code.core.models import (
     AuditResult,
     AuditStatus,
     findings_from_tuples,
 )
+from audit_code.core.paths import script_path
 
-_SCRIPT = Path(__file__).resolve().parent / "audit_wiring.py"
+_SCRIPT = script_path("audit_wiring")
 
 HIGH_RE = re.compile(r"HIGH-confidence findings:\s*(\d+)")
 SUMMARY_RE = re.compile(r"SUMMARY\s+HIGH:\s*(\d+)\s+MEDIUM:\s*(\d+)\s+INFO:\s*(\d+)")

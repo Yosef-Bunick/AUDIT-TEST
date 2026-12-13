@@ -7,7 +7,7 @@ import tree_sitter_php as tsphp
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 _PHP_LANG = Language(tsphp.language_php())
 _PARSER = ts.Parser(_PHP_LANG)

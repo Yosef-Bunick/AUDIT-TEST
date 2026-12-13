@@ -13,8 +13,9 @@ import subprocess
 import sys
 from pathlib import Path
 
+from audit_code.core import _tool_runner
+from audit_code.core.models import AuditStatus, Severity
 from audit_code.integrations import (
-    _tool_runner,
     bandit,
     checkstyle,
     clang_tidy,
@@ -35,7 +36,6 @@ from audit_code.integrations import (
     semgrep,
     stylelint,
 )
-from audit_code.models import AuditStatus, Severity
 
 PY = sys.executable
 

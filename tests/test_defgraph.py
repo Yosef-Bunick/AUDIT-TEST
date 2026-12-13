@@ -4,8 +4,8 @@ import json
 import tempfile
 from pathlib import Path
 
+from audit_code.core.models import AuditStatus
 from audit_code.defgraph import build_def_graph, run
-from audit_code.models import AuditStatus
 
 
 def _write(root: Path, name: str, text: str) -> Path:

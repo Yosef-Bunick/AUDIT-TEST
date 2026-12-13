@@ -14,7 +14,7 @@ import tree_sitter_typescript as tsts
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 # ── parser setup ──
 

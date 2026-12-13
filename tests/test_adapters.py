@@ -21,7 +21,7 @@ from audit_code.adapters.ocaml.adapter import OCamlAdapter, parse_dune_errors
 from audit_code.adapters.python.adapter import PythonAdapter
 from audit_code.adapters.rust.adapter import RustAdapter
 from audit_code.adapters.sql.adapter import SqlAdapter
-from audit_code.models import AuditStatus
+from audit_code.core.models import AuditStatus
 
 # (adapter, filename, valid source) — one representative file per language
 SAMPLES = [

@@ -13,7 +13,7 @@ import tree_sitter_cpp as tscpp
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 _CPP_LANG = Language(tscpp.language())
 _PARSER = ts.Parser(_CPP_LANG)

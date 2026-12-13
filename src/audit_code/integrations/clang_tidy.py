@@ -8,9 +8,8 @@ crash — generate one with `cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`.
 
 from pathlib import Path
 
-from audit_code.models import AuditResult, AuditStatus
-
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
+from audit_code.core.models import AuditResult, AuditStatus
 
 _SRC_GLOBS = ("*.c", "*.cc", "*.cpp", "*.cxx")
 _MAX_FILES = 200  # cap the argv so a huge tree does not overflow the command line

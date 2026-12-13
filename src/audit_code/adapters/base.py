@@ -16,11 +16,11 @@ import subprocess
 import time
 from pathlib import Path
 
-from audit_code.config import (
+from audit_code.core.config import (
     ADAPTER_EXCLUDE_DIRS,
     TOOL_TIMEOUT,
 )
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 # Per-file checkers (one subprocess per file) stop after this many files so a
 # huge repo cannot stall the audit; the result notes the truncation.

@@ -24,9 +24,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from audit_code.audit_shared import SKIP_PARTS, configured_encoding
-from audit_code.config import ADAPTER_EXCLUDE_DIRS
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.audit_shared import SKIP_PARTS, configured_encoding
+from audit_code.core.config import ADAPTER_EXCLUDE_DIRS
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 # Names that are entry points / framework callbacks — defining them without a
 # local caller is normal, so they must never be flagged as dead.

@@ -6,7 +6,7 @@ AuditResult returned — i.e. the wrapper completes instead of crashing.
 """
 
 from audit_code import phd, runner, runtime, suite, wiring
-from audit_code.models import AuditStatus
+from audit_code.core.models import AuditStatus
 
 _NON_CRASH = (AuditStatus.PASS, AuditStatus.WARN, AuditStatus.FAIL)
 

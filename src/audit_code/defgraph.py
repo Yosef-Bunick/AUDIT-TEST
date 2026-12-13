@@ -11,8 +11,8 @@ same file — cross-file resolution is graph.py's job.
 import os
 from pathlib import Path
 
+from audit_code.core.models import AuditResult, AuditStatus
 from audit_code.graph import format_tree, trace_downstream, trace_upstream
-from audit_code.models import AuditResult, AuditStatus
 
 # ── per-language tree-sitter specs ────────────────────────────────────────
 

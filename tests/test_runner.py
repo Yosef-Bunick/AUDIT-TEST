@@ -17,7 +17,7 @@ import pytest
 
 from audit_code import cli, quality, runner
 from audit_code.adapters.python.adapter import PythonAdapter
-from audit_code.models import AuditStatus
+from audit_code.core.models import AuditStatus
 from audit_code.reporting import json_report
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

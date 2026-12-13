@@ -7,7 +7,7 @@ import tree_sitter_kotlin as tskt
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 _KT_LANG = Language(tskt.language())
 _PARSER = ts.Parser(_KT_LANG)

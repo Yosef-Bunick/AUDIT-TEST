@@ -9,13 +9,13 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from audit_code.audit_shared import force_utf8_streams
-from audit_code.config import (
+from audit_code.core.audit_shared import force_utf8_streams
+from audit_code.core.config import (
     FULL_SUITE_TIMEOUT,
     MAX_SOLO_RERUNS,
     SOLO_TIMEOUT,
 )
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 from audit_code.testpaths import pytest_targets
 
 PYTEST_ARGS = ["-q", "--tb=no", "-p", "no:logfire", "-p", "no:deepeval"]

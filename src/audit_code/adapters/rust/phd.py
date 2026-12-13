@@ -12,7 +12,7 @@ import tree_sitter_rust as tsrust
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 _RUST_LANG = Language(tsrust.language())
 _PARSER = ts.Parser(_RUST_LANG)

@@ -427,7 +427,7 @@ def _run_formatter(path: Path) -> bool:
 
 def _force_utf8_output() -> None:
     """Emit UTF-8 on stdout/stderr so status glyphs (→, ✨) never crash cp1252."""
-    from audit_code.audit_shared import force_utf8_streams
+    from audit_code.core.audit_shared import force_utf8_streams
 
     force_utf8_streams()
 

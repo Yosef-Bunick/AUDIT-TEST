@@ -28,16 +28,16 @@ from collections import namedtuple as _nt  # audit: ok (focus helpers)
 from pathlib import Path
 
 from audit_code import encoding_check
-from audit_code.audit_shared import force_utf8_streams, normalize_encoding
-from audit_code.config import load_project_config
+from audit_code.core.audit_shared import force_utf8_streams, normalize_encoding
+from audit_code.core.config import load_project_config
+from audit_code.core.models import EXIT_FAIL, EXIT_PASS
+from audit_code.core.project import find_target_root
 from audit_code.gate import run_gate as gate_main
-from audit_code.models import EXIT_FAIL, EXIT_PASS
 from audit_code.profiler import (
     classify_dead_symbols,
     compare_projects,
     profile_project,
 )
-from audit_code.project import find_target_root
 from audit_code.reporting import json_report, junit, sarif
 from audit_code.runner import run_suite
 from audit_code.surgeon import main as surgeon_main
@@ -1229,7 +1229,7 @@ def _handle_graph() -> None:  # audit: ok (CLI entry point)
         i += 1
 
     target = find_target_root(root)
-    from audit_code.models import AuditStatus
+    from audit_code.core.models import AuditStatus
 
     if def_name:
         from audit_code.defgraph import run as defgraph_run
@@ -1265,7 +1265,7 @@ def _handle_callgraph() -> None:  # audit: ok (CLI entry point)
 def _bottleneck_static(target: Path) -> dict:
     """Run the phd audit in-process, keep only BOTTLE1/BOTTLE2 findings."""
     from audit_code import audit_phd
-    from audit_code.audit_shared import thread_capture_stdout
+    from audit_code.core.audit_shared import thread_capture_stdout
 
     audit_phd.ROOT = target.resolve()
     with thread_capture_stdout() as buf:
@@ -1393,7 +1393,7 @@ def _bottleneck_quality_timing(target: Path) -> dict:
 
 def _has_python(target: Path) -> bool:
     """Any auditable .py file under *target*?"""
-    from audit_code.audit_shared import should_audit
+    from audit_code.core.audit_shared import should_audit
 
     return any(should_audit(p, relative_to=target) for p in target.rglob("*.py"))
 

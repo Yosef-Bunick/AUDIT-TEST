@@ -8,7 +8,7 @@ import tree_sitter_java as tsjava
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 _JAVA_LANG = Language(tsjava.language())
 _PARSER = ts.Parser(_JAVA_LANG)

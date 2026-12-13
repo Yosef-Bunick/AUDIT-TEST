@@ -452,7 +452,7 @@ def test_force_utf8_output_calls_delegate(monkeypatch):
     """_force_utf8_output delegates to force_utf8_streams."""
     called = []
     monkeypatch.setattr(
-        "audit_code.audit_shared.force_utf8_streams", lambda: called.append(1)
+        "audit_code.core.audit_shared.force_utf8_streams", lambda: called.append(1)
     )
     surgeon._force_utf8_output()
     assert called == [1]

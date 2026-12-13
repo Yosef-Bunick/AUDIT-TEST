@@ -29,7 +29,7 @@ def test_parse_imports_finds_local():
 
 def test_parse_imports_ignores_external():
     # A file with only stdlib imports
-    imports = _parse_imports(Path("src/audit_code/models.py"))
+    imports = _parse_imports(Path("src/audit_code/core/models.py"))
     # models imports typing, dataclasses, enum — but those are external
     # It also imports from audit_code models — check we get at least some
     assert isinstance(imports, set)

@@ -4,7 +4,7 @@ T1 anchor: "polyglot" — referenced by test imports.
 """
 
 from audit_code import polyglot
-from audit_code.models import AuditStatus, Severity
+from audit_code.core.models import AuditStatus, Severity
 
 
 def _run(tmp_path, kind, lang, name, content):

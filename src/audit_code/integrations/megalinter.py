@@ -9,9 +9,8 @@ binary. Missing tool returns an honest SKIP via ``_run_tool``.
 import shutil
 from pathlib import Path
 
-from audit_code.models import AuditResult
-
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
+from audit_code.core.models import AuditResult
 
 
 def run(target_root: Path, timeout: int = 600) -> AuditResult:

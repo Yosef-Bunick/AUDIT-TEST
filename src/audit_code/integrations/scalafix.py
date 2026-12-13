@@ -1,6 +1,6 @@
 """Scalafix integration — Scala linter/refactoring tool."""
 
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
 
 
 def run(target_root, timeout=300):

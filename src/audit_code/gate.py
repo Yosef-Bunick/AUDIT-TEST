@@ -12,9 +12,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from audit_code.audit_shared import utf8_subprocess_env
+from audit_code.core.audit_shared import utf8_subprocess_env
+from audit_code.core.paths import script_path
 
-_SCRIPT = Path(__file__).resolve().parent / "audit_gate.py"
+_SCRIPT = script_path("audit_gate")
 
 
 def run_gate(

@@ -24,8 +24,8 @@ import tree_sitter_ocaml as tsocaml
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.audit_shared import configured_encoding
-from audit_code.models import Finding, Severity
+from audit_code.core.audit_shared import configured_encoding
+from audit_code.core.models import Finding, Severity
 
 _PARSER = ts.Parser(Language(tsocaml.language_ocaml()))
 _MLI_PARSER = ts.Parser(Language(tsocaml.language_ocaml_interface()))

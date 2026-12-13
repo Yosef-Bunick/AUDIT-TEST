@@ -29,9 +29,9 @@ from audit_code import (
 )
 from audit_code.adapters import discover
 from audit_code.adapters.base import run_tool, which
-from audit_code.audit_shared import force_utf8_streams
-from audit_code.config import EXCLUDE_DIRS, FULL_SUITE_TIMEOUT
-from audit_code.models import AuditResult, AuditStatus
+from audit_code.core.audit_shared import force_utf8_streams
+from audit_code.core.config import EXCLUDE_DIRS, FULL_SUITE_TIMEOUT
+from audit_code.core.models import AuditResult, AuditStatus
 from audit_code.profiles import load as profile_load
 
 # Native linters keyed by the adapter language that triggers them. Dispatched

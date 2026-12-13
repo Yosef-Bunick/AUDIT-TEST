@@ -1,6 +1,6 @@
 """cppcheck integration — C/C++ static analysis."""
 
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
 
 
 def run(target_root, timeout=300):

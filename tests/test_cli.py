@@ -12,8 +12,8 @@ import sys
 import pytest
 
 from audit_code import cli, quality
-from audit_code.models import EXIT_FAIL, EXIT_PASS
-from audit_code.project import find_target_root
+from audit_code.core.models import EXIT_FAIL, EXIT_PASS
+from audit_code.core.project import find_target_root
 
 
 def _args(**overrides) -> argparse.Namespace:

@@ -1,8 +1,7 @@
 """HTMLHint integration — HTML linter."""
 
-from audit_code.models import Severity
-
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
+from audit_code.core.models import Severity
 
 
 def run(target_root, timeout=300):

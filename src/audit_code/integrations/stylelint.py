@@ -6,9 +6,8 @@ subprocess (no shell) and match nothing. --allow-empty-input keeps a repo with
 no CSS from erroring.
 """
 
-from audit_code.models import Severity
-
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
+from audit_code.core.models import Severity
 
 
 def run(target_root, timeout=300):

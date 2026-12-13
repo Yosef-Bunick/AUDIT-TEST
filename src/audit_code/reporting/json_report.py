@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from audit_code.models import AuditResult
+from audit_code.core.models import AuditResult
 
 
 def write(audits: list[AuditResult], path: str | Path) -> int:

@@ -11,7 +11,7 @@ import os
 import re
 from pathlib import Path
 
-from audit_code.models import AuditResult, AuditStatus
+from audit_code.core.models import AuditResult, AuditStatus
 
 # ── JS/TS import extraction ───────────────────────────────────────────────
 
@@ -185,7 +185,7 @@ def _parse_imports(filepath: Path) -> set[str]:
         elif isinstance(node, ast.ImportFrom) and node.module:
             imports.add(node.module)
 
-    # Resolve local modules: "audit_code.config" → "/abs/path/src/audit_code/config.py"
+    # Resolve local modules: "audit_code.core.config" → ".../audit_code/core/config.py"
     resolved: set[str] = set()
     for name in imports:
         found = _resolve_local(pkg, name)

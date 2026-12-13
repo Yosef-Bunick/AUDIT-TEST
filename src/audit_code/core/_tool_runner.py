@@ -20,7 +20,7 @@ Two things this function gets right that a naive wrapper does not:
 import shutil
 import subprocess
 
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 
 def _run_tool(

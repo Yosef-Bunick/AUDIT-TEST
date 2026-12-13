@@ -17,7 +17,9 @@ import sys
 from pathlib import Path
 
 # ── Auto-detect project root (parent of the directory containing this script) ──
-ROOT = Path(__file__).resolve().parent.parent.parent
+from audit_code.core.paths import project_root
+
+ROOT = project_root()
 # Allow --path override for audit-code wrapper
 for _i, _a in enumerate(sys.argv):
     if _a == "--path" and _i + 1 < len(sys.argv):

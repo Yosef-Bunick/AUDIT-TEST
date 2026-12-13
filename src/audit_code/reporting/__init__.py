@@ -1,6 +1,6 @@
 """Reporting layer — console, JSON, SARIF, JUnit output formats."""
 
-from audit_code.models import AuditResult
+from audit_code.core.models import AuditResult
 from audit_code.reporting import json_report, junit, sarif
 
 

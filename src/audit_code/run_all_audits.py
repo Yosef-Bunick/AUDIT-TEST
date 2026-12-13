@@ -31,13 +31,14 @@ import subprocess
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+from audit_code.core.paths import script_path
+
 AUDITS = [
-    os.path.join("src", "audit_code", "audit_wiring.py"),
-    os.path.join("src", "audit_code", "audit_phd.py"),
-    os.path.join("src", "audit_code", "audit_runtime.py"),
-    os.path.join("src", "audit_code", "audit_suite.py"),
-    os.path.join("src", "audit_code", "audit_quality.py"),
+    script_path("audit_wiring"),
+    script_path("audit_phd"),
+    script_path("audit_runtime"),
+    script_path("audit_suite"),
+    script_path("audit_quality"),
 ]
 
 # summary-line extractors per audit output style
@@ -45,13 +46,14 @@ WIRING_RE = re.compile(r"HIGH-confidence findings:\s*(\d+)")
 SUMMARY_RE = re.compile(r"SUMMARY\s+HIGH:\s*(\d+)\s+MEDIUM:\s*(\d+)\s+INFO:\s*(\d+)")
 
 
-def run_one(script: str):
+def run_one(script: Path | str):
     # audit_suite RUNS the pytest suite (~2 min + solo re-runs of any failures);
     # audit_quality runs it AGAIN under coverage plus mypy — both need far more
     # headroom than the static audits.
-    timeout = 1800 if ("suite" in script or "quality" in script) else 300
+    name = Path(script).name
+    timeout = 1800 if ("suite" in name or "quality" in name) else 300
     proc = subprocess.run(
-        [sys.executable, str(ROOT / script)],
+        [sys.executable, str(script)],
         capture_output=True,
         text=True,
         encoding="utf-8",

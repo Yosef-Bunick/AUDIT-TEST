@@ -11,9 +11,8 @@ which is indistinguishable from real drift.
 import shutil
 from pathlib import Path
 
-from audit_code.models import AuditResult, AuditStatus, Severity
-
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
+from audit_code.core.models import AuditResult, AuditStatus, Severity
 
 AUDIT_ID = "ocamlformat"
 

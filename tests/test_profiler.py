@@ -567,7 +567,6 @@ def test_ocaml_chrome_trace_ranks_spawned_processes():
 
 def test_ocaml_dune_test_timing_reads_csexp_via_trace_cat(tmp_path, monkeypatch):
     import shutil
-
     from pathlib import Path
 
     from audit_code.adapters.ocaml import runtime_profile as mlprof

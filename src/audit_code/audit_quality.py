@@ -61,11 +61,12 @@ import warnings
 from pathlib import Path
 
 from audit_code.audit_config import DOC_THRESHOLD_PCT, MIN_FLAG_BODY_LINES, TOOL_TIMEOUT
-from audit_code.audit_shared import EXCLUDE_DIRS, force_utf8_streams
+from audit_code.core.audit_shared import EXCLUDE_DIRS, force_utf8_streams
+from audit_code.core.paths import project_root
 from audit_code.manifests import declared_dependencies
 from audit_code.testpaths import discover_test_dirs
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = project_root()
 
 
 def _tool(name: str) -> str | None:

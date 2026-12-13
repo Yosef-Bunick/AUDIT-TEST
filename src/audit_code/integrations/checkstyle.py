@@ -6,7 +6,7 @@ When absent, this SKIPs honestly. Its exit code is the number of violations,
 so any non-zero code counts as a finding.
 """
 
-from ._tool_runner import _run_tool
+from audit_code.core._tool_runner import _run_tool
 
 
 def run(target_root, timeout=300):

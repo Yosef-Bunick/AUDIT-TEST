@@ -22,8 +22,8 @@ import os
 import re
 from pathlib import Path
 
-from audit_code.audit_shared import configured_encoding
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.audit_shared import configured_encoding
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 AUDIT_ID = "opam-osv"
 _OSV_HOST = "api.osv.dev"

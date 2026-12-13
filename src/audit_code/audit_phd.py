@@ -132,9 +132,10 @@ import re
 import sys
 from pathlib import Path
 
-from audit_code.audit_shared import iter_py_files, parse_text, read_and_parse
+from audit_code.core.audit_shared import iter_py_files, parse_text, read_and_parse
+from audit_code.core.paths import project_root
 
-ROOT = Path(__file__).resolve().parent.parent.parent
+ROOT = project_root()
 # Allow --path override for audit-code wrapper
 for _i, _a in enumerate(sys.argv):
     if _a == "--path" and _i + 1 < len(sys.argv):

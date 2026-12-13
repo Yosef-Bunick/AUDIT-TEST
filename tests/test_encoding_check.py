@@ -2,8 +2,8 @@
 
 import pytest
 
-from audit_code import audit_shared as sh
 from audit_code import cli, encoding_check
+from audit_code.core import audit_shared as sh
 
 # T1 anchor: ensures the phd audit sees "encoding_check" in test text
 

@@ -11,7 +11,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from audit_code.adapters.base import LanguageAdapter, rel
-from audit_code.models import Severity
+from audit_code.core.models import Severity
 
 _VOID = {
     "area",

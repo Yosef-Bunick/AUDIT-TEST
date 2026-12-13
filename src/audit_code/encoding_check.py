@@ -22,14 +22,14 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from audit_code.audit_shared import (
+from audit_code.core.audit_shared import (
     EXCLUDE_DIRS,
     configured_encoding,
     force_utf8_streams,
     normalize_encoding,
     should_audit,
 )
-from audit_code.models import AuditResult, AuditStatus
+from audit_code.core.models import AuditResult, AuditStatus
 
 # Only the first slice is sniffed for NUL bytes when classifying binary files.
 _BINARY_SNIFF_BYTES = 4096
