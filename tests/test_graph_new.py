@@ -28,6 +28,31 @@ def test_swift_graph():
         assert "Utils.swift" in g.get("App.swift", set())
 
 
+def test_ocaml_graph():
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d)
+        (root / "lib").mkdir()
+        (root / "bin").mkdir()
+        (root / "_build" / "default" / "lib").mkdir(parents=True)
+        (root / "lib" / "parser.ml").write_text(
+            'let p = Lexer.token\n(* Ghost.x *)\nlet s = "Fake.y"\n'
+            'external f : int -> int = "c_f"\n'
+        )
+        (root / "lib" / "lexer.ml").write_text("open Printf\nlet token = 1\n")
+        (root / "lib" / "lexer.mli").write_text("val token : int\n")
+        (root / "lib" / "ghost.ml").write_text("")
+        (root / "lib" / "fake.ml").write_text("")
+        (root / "bin" / "main.ml").write_text("module P = Parser\n")
+        (root / "_build" / "default" / "lib" / "lexer.ml").write_text("")
+        g, edges = build_graph(root)
+        # comment/string mentions are not uses; .ml wins over its .mli
+        assert "lib/lexer.ml" in g["lib/parser.ml"]
+        assert not {"lib/ghost.ml", "lib/fake.ml"} & g["lib/parser.ml"]
+        assert edges[("lib/parser.ml", "[ocaml→c]")] == "ffi"
+        assert g["bin/main.ml"] == {"lib/parser.ml"}
+        assert not any(k.startswith("_build") for k in g)
+
+
 def test_php_graph():
     with tempfile.TemporaryDirectory() as d:
         root = Path(d)

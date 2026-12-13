@@ -32,6 +32,7 @@ dependencies = [
     "tree-sitter-swift>=0.7",
     "tree-sitter-php>=0.23",
     "tree-sitter-cpp>=0.23",
+    "tree-sitter-ocaml>=0.24",
 ]
 
 [project.optional-dependencies]
