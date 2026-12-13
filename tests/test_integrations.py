@@ -25,6 +25,7 @@ from audit_code.integrations import (
     golangci_lint,
     htmlhint,
     ocamlformat,
+    opam_osv,
     pmd,
     prettier,
     rustfmt,
@@ -215,9 +216,87 @@ def test_ocamlformat_drift_is_medium_warn(tmp_path, monkeypatch):
     assert r.findings[0].severity == Severity.MEDIUM
 
 
+_LOCK = """opam-version: "2.0"
+depends: [
+  "dune" {= "3.17.0"}
+  "ocaml" {= "5.4.0"}
+  "yojson" {= "2.2.2" & with-test}
+  "base" {>= "v0.16"}
+]
+"""
+
+
+def test_opam_osv_reads_both_lockfile_kinds(tmp_path):
+    (tmp_path / "app.opam.locked").write_text(_LOCK, encoding="utf-8")
+    (tmp_path / "dune.lock").mkdir()
+    (tmp_path / "dune.lock" / "fmt.pkg").write_text(
+        "(version 0.9.0)\n", encoding="utf-8"
+    )
+    pins = opam_osv.locked_packages(tmp_path)
+    assert ("ocaml", "5.4.0") in pins and ("dune", "3.17.0") in pins
+    assert pins[("fmt", "0.9.0")] == "dune.lock/fmt.pkg"
+    assert ("yojson", "2.2.2") in pins  # exact pin with a filter still counts
+    assert not any(n == "base" for n, _ in pins)  # a range is not a pin
+
+
+def test_opam_osv_skips_without_lockfile(tmp_path):
+    (tmp_path / "app.opam").write_text(
+        'depends: ["ocaml" {>= "4.14"}]', encoding="utf-8"
+    )
+    r = opam_osv.run(tmp_path)
+    assert r.status == AuditStatus.SKIP and "lockfile" in r.stdout
+
+
+def test_opam_osv_vulnerable_dep_is_high(tmp_path, monkeypatch):
+    (tmp_path / "app.opam.locked").write_text(_LOCK, encoding="utf-8")
+    monkeypatch.delenv("AUDIT_NO_NETWORK", raising=False)
+    monkeypatch.setattr(
+        opam_osv,
+        "query_osv",
+        lambda pins, timeout: [
+            ["OSEC-2026-01"] if n == "ocaml" else [] for n, _ in pins
+        ],
+    )
+    r = opam_osv.run(tmp_path)
+    assert r.status == AuditStatus.FAIL and len(r.findings) == 1
+    f = r.findings[0]
+    assert f.severity == Severity.HIGH and "OSEC-2026-01" in f.message
+    assert f.file == "app.opam.locked"
+
+
+def test_opam_osv_offline_is_skip_not_pass(tmp_path, monkeypatch):
+    (tmp_path / "app.opam.locked").write_text(_LOCK, encoding="utf-8")
+    monkeypatch.delenv("AUDIT_NO_NETWORK", raising=False)
+
+    def down(pins, timeout):
+        raise OSError("no route")
+
+    monkeypatch.setattr(opam_osv, "query_osv", down)
+    assert opam_osv.run(tmp_path).status == AuditStatus.SKIP
+    monkeypatch.setenv("AUDIT_NO_NETWORK", "1")
+    assert "AUDIT_NO_NETWORK" in opam_osv.run(tmp_path).stdout
+
+
 def test_clang_tidy_skips_without_compile_commands(tmp_path):
     # No compile_commands.json → honest SKIP, not a crash.
     (tmp_path / "a.cpp").write_text("int main(){return 0;}\n", encoding="utf-8")
     r = clang_tidy.run(tmp_path)
     assert r.status == AuditStatus.SKIP
     assert "compile_commands" in r.stdout
+
+
+def test_opam_osv_chunks_large_lockfiles(tmp_path, monkeypatch):
+    deps = "\n".join(f'  "p{i}" {{= "1.0"}}' for i in range(2500))
+    (tmp_path / "big.opam.locked").write_text(
+        f"depends: [\n{deps}\n]\n", encoding="utf-8"
+    )
+    monkeypatch.delenv("AUDIT_NO_NETWORK", raising=False)
+    sizes = []
+
+    def fake(pins, timeout):
+        sizes.append(len(pins))
+        return [[] for _ in pins]
+
+    monkeypatch.setattr(opam_osv, "query_osv", fake)
+    assert opam_osv.run(tmp_path).status == AuditStatus.PASS
+    assert sizes == [1000, 1000, 500]

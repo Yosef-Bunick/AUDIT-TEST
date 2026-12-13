@@ -1041,7 +1041,8 @@ def _handle_deadcode() -> None:  # audit: ok (CLI entry point)
     args = sys.argv[idx + 1 :]
     if args and args[0] in ("help", "-H", "--help"):
         print(
-            "deadcode — classify the wiring audit's dead symbols by impact\n\n"
+            "deadcode — classify the wiring audit's dead symbols by impact\n"
+            "(Python plus every portable-wiring language: Go, Rust, OCaml, ...)\n\n"
             "  deadcode                 classify dead symbols in the cwd\n"
             "  deadcode --path <dir>    classify another project\n"
             "  deadcode --json <file>   write the classification as JSON\n\n"
@@ -1052,9 +1053,15 @@ def _handle_deadcode() -> None:  # audit: ok (CLI entry point)
     root, json_file, _ = _split_path_json(args)
     target = find_target_root(root)
     cfg = load_project_config(target)
+    from audit_code import polyglot
     from audit_code.wiring import collect_dead_symbols
 
-    dead = collect_dead_symbols(target)
+    wanted = [
+        str(lang).lower() for lang in (cfg.get("audit", {}).get("languages") or [])
+    ]
+    langs = None if not wanted or "auto" in wanted else wanted
+    # Python's ast-based wiring plus the portable scan for every other language
+    dead = collect_dead_symbols(target) + polyglot.collect_dead_symbols(target, langs)
     result = classify_dead_symbols(target, dead, config=cfg)
     _emit(result, json_file, _deadcode_summary(result))
     sys.exit(EXIT_PASS)
@@ -1137,10 +1144,25 @@ def _handle_scan() -> None:  # audit: ok (CLI entry point)
     sys.exit(EXIT_PASS)
 
 
+def _pop_path_arg(args: list[str]) -> tuple[list[str], str | None]:
+    """Remove `--path DIR` / `-p DIR` from *args*; return (rest, DIR or None)."""
+    rest: list[str] = []
+    root: str | None = None
+    i = 0
+    while i < len(args):
+        if args[i] in ("--path", "-p") and i + 1 < len(args):
+            root = args[i + 1]
+            i += 2
+            continue
+        rest.append(args[i])
+        i += 1
+    return rest, root
+
+
 def _handle_graph() -> None:  # audit: ok (CLI entry point)
-    """`graph <file> [+N] [-N] [--json]` — trace import dependencies."""
+    """`graph <file> [+N] [-N] [--json] [--path DIR]` — trace import dependencies."""
     idx = sys.argv.index("graph")
-    args = sys.argv[idx + 1 :]
+    args, root = _pop_path_arg(sys.argv[idx + 1 :])
     if not args or args[0] in ("help", "-H", "--help"):
         print(
             "graph — trace import dependencies around a module\n\n"
@@ -1151,6 +1173,7 @@ def _handle_graph() -> None:  # audit: ok (CLI entry point)
             "  graph cli.py +5 -3 --json      machine-readable for agents\n"
             "  graph cli.py --def main        intra-file call graph around main()\n"
             "  graph cli.py --def main +3 -2  callees/callers of main(), 3 fwd 2 back\n"
+            "  graph cli.py --path DIR        graph another project (default: cwd)\n"
         )
         sys.exit(0)
 
@@ -1178,7 +1201,7 @@ def _handle_graph() -> None:  # audit: ok (CLI entry point)
             back = int(a[1:])
         i += 1
 
-    target = find_target_root(None)
+    target = find_target_root(root)
     from audit_code.models import AuditStatus
 
     if def_name:

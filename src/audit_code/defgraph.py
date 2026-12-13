@@ -343,13 +343,19 @@ _SKIP_DIRS = {".venv", "venv", "__pycache__", ".git", "node_modules", "dist", "b
 
 
 def _find_file(target_root: Path, module: str) -> Path | None:
-    """Resolve a file argument like 'cli.py' or 'src/audit_code/cli.py'."""
+    """Resolve a file argument like 'cli.py' or 'src/audit_code/cli.py'.
+
+    The target project wins over the cwd: with `--path`, a same-named file in
+    the current directory must not shadow the one being graphed.
+    """
     direct = Path(module)
-    if direct.is_file():
+    if direct.is_absolute() and direct.is_file():
         return direct
     candidate = target_root / module
     if candidate.is_file():
         return candidate
+    if direct.is_file():  # a cwd-relative path pointing into the target
+        return direct
     # Fuzzy: walk the tree for a basename match
     want = Path(module).name
     for dirpath, dirnames, filenames in os.walk(os.fspath(target_root)):

@@ -310,6 +310,8 @@ sorting each into **critical** (a pipeline/feature function that never runs),
 ```powershell
 audit-test deadcode                   # classify dead symbols in the cwd
 audit-test deadcode -p <dir>          # another project
+                                      # (Python + every portable-wiring
+                                      #  language: Go, Rust, OCaml, …)
 audit-test deadcode --json out.json
 ```
 
@@ -358,6 +360,7 @@ audit-test graph cli.py +5            # 5 downstream (what it imports)
 audit-test graph cli.py -3            # 3 upstream (what imports it)
 audit-test graph cli.py +5 -3         # 5 forward, 3 back
 audit-test graph cli.py +5 -3 --json  # machine-readable for agents
+audit-test graph cli.py -p <dir>      # graph another project (default: cwd)
 ```
 
 The graph walks **11 languages** — Python, JS/TS, Rust, Go, Java, Kotlin,
@@ -564,7 +567,11 @@ checked. `_build/` and `_opam/` are never scanned. OCaml rules run on
 comment-masked source (nested `(* *)`). The AST pass adds raising lookups with
 no enclosing handler (`Hashtbl.find`, `int_of_string`, … — skipped where
 `Base`/`Core` shadow them), silent catch-all handlers in any case position,
-`==` against a literal, and god functions.
+`==` against a literal, and god functions. Blocking `Unix.sleep` /
+`Thread.delay` is flagged only in files that use Lwt or Eio. Dependencies
+pinned in `*.opam.locked` / `dune.lock/` are checked against the OSV database
+(OCaml's OSEC advisories) by the `opam-osv` step — the OCaml counterpart of
+pip-audit; SKIP without a lockfile or network (`AUDIT_NO_NETWORK=1` disables).
 
 Restrict detection with `[audit] languages = ["python", "go"]` in
 `audit-code.toml` (empty list = auto-detect all).
@@ -740,7 +747,7 @@ Grep the codebase for the current list, or see [ROADMAP.md](ROADMAP.md#needs-fix
 | Zig | `zig fmt` |
 | Lua | `luacheck` |
 | Haskell | `hlint` |
-| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`) |
+| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network) |
 
 Plus **MegaLinter** as an opt-in umbrella scan (`audit-test megalinter`) —
 thorough but slow, so it never runs by default.
