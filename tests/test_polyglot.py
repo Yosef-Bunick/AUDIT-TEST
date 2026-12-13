@@ -1443,3 +1443,130 @@ def test_yaml_wiring_not_supported(tmp_path):
     )
     # YAML has supports_wiring=False → returns empty findings = PASS
     assert res.findings == [], "YAML wiring should return no findings"
+
+
+# ── OCaml ────────────────────────────────────────────────────────────────────
+
+
+def test_ocaml_mask_blanks_nested_comments_keeps_lines():
+    src = 'let a = 1 (* outer (* inner *) Obj.magic *)\nlet b = "(* not a comment *)"\n'
+    out = polyglot.mask_ocaml_comments(src)
+    assert "Obj.magic" not in out
+    assert out.count("\n") == src.count("\n")
+    assert '"(* not a comment *)"' in out  # strings are not comment openers
+
+
+def test_ocaml_mask_string_inside_comment_does_not_close_it():
+    src = '(* a "*)" b Obj.magic *) let x = 1\n'
+    out = polyglot.mask_ocaml_comments(src)
+    assert "Obj.magic" not in out and "let x = 1" in out
+
+
+def test_ocaml_mask_type_vars_and_primes_are_not_char_literals():
+    src = "let f' (x : 'a) = x (* Obj.magic *)\nlet g = '\"'\n"
+    out = polyglot.mask_ocaml_comments(src)
+    assert "Obj.magic" not in out and "let g = '\"'" in out
+
+
+def test_ocaml_phd_rules(tmp_path):
+    res = _run(
+        tmp_path,
+        "phd",
+        "ocaml",
+        "a.ml",
+        "let a = Obj.magic 1\n"
+        "let b s = Marshal.from_string s 0\n"
+        'let c = Sys.command "ls"\n'
+        "let d l = List.hd l\n"
+        "let e f = try f () with _ -> ()\n"
+        'let g () = failwith "TODO later"\n',
+    )
+    assert {
+        "poly-ocaml-obj-magic",
+        "poly-ocaml-unmarshal",
+        "poly-shell-exec",
+        "poly-partial",
+        "poly-broad-catch",
+        "poly-ocaml-stub",
+    } <= _ids(res)
+    assert res.status == AuditStatus.FAIL
+
+
+def test_ocaml_phd_ignores_commented_code_and_argv_process(tmp_path):
+    res = _run(
+        tmp_path,
+        "phd",
+        "ocaml",
+        "a.ml",
+        "(* old: Obj.magic x; List.hd l *)\n"
+        'let p = Unix.open_process_args_in "ls" [| "ls" |]\n',
+    )
+    assert res.findings == []
+
+
+def test_ocaml_unsafe_to_string_handoff_not_flagged(tmp_path):
+    res = _run(
+        tmp_path,
+        "phd",
+        "ocaml",
+        "a.ml",
+        "let s b = Bytes.unsafe_to_string b\nlet g a = Array.unsafe_get a 0\n",
+    )
+    assert [f.line for f in res.findings] == [2]
+
+
+def test_ocaml_print_in_expect_test_not_flagged(tmp_path):
+    src = 'let%expect_test "x" =\n  print_endline "hi";\n  [%expect {| hi |}]\n'
+    res = _run(tmp_path, "runtime", "ocaml", "t.ml", src)
+    assert "poly-debug-leftover" not in _ids(res)
+    res = _run(tmp_path, "runtime", "ocaml", "u.ml", 'let () = print_endline "x"\n')
+    assert "poly-debug-leftover" in _ids(res)
+
+
+def test_ocaml_runtime_todo_in_comment(tmp_path):
+    res = _run(tmp_path, "runtime", "ocaml", "a.ml", "(* TODO: tidy *)\nlet x = 1\n")
+    assert "poly-todo" in _ids(res)
+
+
+def test_ocaml_wiring_without_mli_is_all_public(tmp_path):
+    res = _run(tmp_path, "wiring", "ocaml", "a.ml", "let helper x = x + 1\n")
+    assert res.findings == []
+
+
+def test_ocaml_wiring_flags_value_hidden_by_mli(tmp_path):
+    ml = tmp_path / "a.ml"
+    mli = tmp_path / "a.mli"
+    ml.write_text(
+        "let hidden_dead x = x\n"
+        "let hidden_used x = x + 1\n"
+        "let exposed y = hidden_used y\n"
+        "(* hidden_dead is mentioned only in this comment *)\n",
+        encoding="utf-8",
+    )
+    mli.write_text("val exposed : int -> int\n", encoding="utf-8")
+    res = polyglot.run("wiring", tmp_path, "ocaml", [ml, mli])
+    msgs = _msgs(res)
+    assert any("hidden_dead" in m for m in msgs)
+    assert not any("hidden_used" in m or "exposed" in m for m in msgs)
+
+
+def test_ocaml_wiring_mli_include_makes_file_public(tmp_path):
+    ml = tmp_path / "a.ml"
+    mli = tmp_path / "a.mli"
+    ml.write_text("let from_sig x = x\n", encoding="utf-8")
+    mli.write_text("include Sig.S\n", encoding="utf-8")
+    res = polyglot.run("wiring", tmp_path, "ocaml", [ml, mli])
+    assert res.findings == []
+
+
+def test_ocaml_build_dir_not_scanned(tmp_path):
+    b = tmp_path / "_build" / "default"
+    b.mkdir(parents=True)
+    (b / "a.ml").write_text("let x = Obj.magic 1\n", encoding="utf-8")
+    assert "ocaml" not in polyglot.detect(tmp_path)
+
+
+def test_ocaml_detected_by_extension(tmp_path):
+    (tmp_path / "a.ml").write_text("let x = 1\n", encoding="utf-8")
+    (tmp_path / "a.mli").write_text("val x : int\n", encoding="utf-8")
+    assert len(polyglot.detect(tmp_path)["ocaml"]) == 2
