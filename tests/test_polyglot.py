@@ -429,6 +429,59 @@ def test_ast_rust_panic_lib(tmp_path):
     assert "rs-ast-panic" in ids
 
 
+def _ml_ast(tmp_path, src):
+    res = _run(tmp_path, "phd", "ocaml", "a.ml", src)
+    return sorted(
+        (f.line, f.rule_id) for f in res.findings if f.rule_id.startswith("ml-ast")
+    )
+
+
+def test_ast_ocaml_unhandled_raise(tmp_path):
+    hits = _ml_ast(
+        tmp_path,
+        "let a k = try Hashtbl.find t k with Not_found -> 0\n"
+        "let b k = match int_of_string k with n -> n | exception Failure _ -> 0\n"
+        "let c x = int_of_string x\n"
+        "let d = List.map int_of_string l\n"
+        "let e k = Hashtbl.find t k\n",
+    )
+    assert hits == [(3, "ml-ast-unhandled-raise"), (5, "ml-ast-unhandled-raise")]
+
+
+def test_ast_ocaml_base_shadowing_skips_qualified_lookups(tmp_path):
+    hits = _ml_ast(
+        tmp_path,
+        "open Base\nlet f s = String.index s '#'\nlet g x = int_of_string x\n",
+    )
+    assert hits == [(3, "ml-ast-unhandled-raise")]
+
+
+def test_ast_ocaml_swallowed_exn(tmp_path):
+    hits = _ml_ast(
+        tmp_path,
+        "let a f = try f () with Not_found -> 0 | _ -> ()\n"
+        "let b f = match f () with v -> v | exception _ -> ()\n"
+        "let c x = match x with _ -> ()\n"
+        "let d f = try f () with _ -> None\n",
+    )
+    assert hits == [(1, "ml-ast-swallowed-exn"), (2, "ml-ast-swallowed-exn")]
+
+
+def test_ast_ocaml_physical_eq_literal(tmp_path):
+    hits = _ml_ast(
+        tmp_path,
+        'let a s = s == "x"\nlet b x = x == 0\nlet c l = l == []\n'
+        "let d f = f != 1.5\nlet e l = l == [1; 2]\n",
+    )
+    assert [line for line, _ in hits] == [1, 4, 5]
+
+
+def test_ast_ocaml_god_function(tmp_path):
+    body = "".join(f"  let x{i} = {i} in\n" for i in range(125))
+    hits = _ml_ast(tmp_path, f"let big () =\n{body}  ()\nlet small () = ()\n")
+    assert hits == [(1, "ml-ast-god-func")]
+
+
 def test_ast_go_defer_and_goroutine(tmp_path):
     res = _run(
         tmp_path,
@@ -1564,6 +1617,74 @@ def test_ocaml_build_dir_not_scanned(tmp_path):
     b.mkdir(parents=True)
     (b / "a.ml").write_text("let x = Obj.magic 1\n", encoding="utf-8")
     assert "ocaml" not in polyglot.detect(tmp_path)
+
+
+def test_ocaml_dune_executable_module_is_checked(tmp_path):
+    # Executables/tests link privately: an unused value there is dead.
+    (tmp_path / "dune").write_text("(executable (name main))\n", encoding="utf-8")
+    res = _run(
+        tmp_path,
+        "wiring",
+        "ocaml",
+        "main.ml",
+        "let forgotten_case x = x\nlet used y = y\nlet () = ignore (used 1)\n",
+    )
+    msgs = _msgs(res)
+    assert any("forgotten_case" in m for m in msgs)
+    assert not any("used" in m for m in msgs)
+
+
+def test_ocaml_dune_library_module_stays_public(tmp_path):
+    (tmp_path / "dune").write_text(
+        "; tests live elsewhere\n(library (name lib))\n", encoding="utf-8"
+    )
+    res = _run(tmp_path, "wiring", "ocaml", "lib.ml", "let api_fn x = x\n")
+    assert res.findings == []
+
+
+def test_ocaml_dune_mixed_dir_stays_public(tmp_path):
+    (tmp_path / "dune").write_text(
+        "(library (name l) (modules l))\n(executable (name m) (modules m))\n",
+        encoding="utf-8",
+    )
+    res = _run(tmp_path, "wiring", "ocaml", "l.ml", "let api_fn x = x\n")
+    assert res.findings == []
+
+
+def test_ocaml_input_value_is_unmarshal(tmp_path):
+    res = _run(tmp_path, "phd", "ocaml", "a.ml", "let v ic = input_value ic\n")
+    assert "poly-ocaml-unmarshal" in _ids(res)
+
+
+def test_ocaml_sh_dash_c_argv_is_shell_exec(tmp_path):
+    res = _run(
+        tmp_path,
+        "phd",
+        "ocaml",
+        "a.ml",
+        'let f c = Unix.execv "/bin/sh" [| "sh"; "-c"; c |]\n'
+        'let g () = Unix.execv "/bin/ls" [| "ls"; "-l" |]\n',
+    )
+    assert [f.line for f in res.findings if f.rule_id == "poly-shell-exec"] == [1]
+
+
+def test_ocaml_dynlink_mutex_nan_rules(tmp_path):
+    res = _run(
+        tmp_path,
+        "phd",
+        "ocaml",
+        "a.ml",
+        "let () = Dynlink.allow_unsafe_modules true\n"
+        "let f m g = Mutex.lock m; g (); Mutex.unlock m\n"
+        "let h x = if x = nan then 0 else 1\n"
+        "let r = { v = nan }\n"
+        "let k ?(d = nan) () = d\n",
+    )
+    by_rule = {f.rule_id: f.line for f in res.findings}
+    assert by_rule["poly-ocaml-dynlink-unsafe"] == 1
+    assert by_rule["poly-ocaml-mutex-unprotected"] == 2
+    assert by_rule["poly-ocaml-nan-compare"] == 3
+    assert sum(f.rule_id == "poly-ocaml-nan-compare" for f in res.findings) == 1
 
 
 def test_ocaml_detected_by_extension(tmp_path):

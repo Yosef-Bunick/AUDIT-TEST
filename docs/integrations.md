@@ -66,9 +66,10 @@ Auto-detected per-language. Only run when the language is detected in the projec
 | Zig | zig-fmt | `zig fmt --check .` |
 | Lua | luacheck | `luacheck . --no-color` |
 | Haskell | hlint | `hlint .` |
+| OCaml | ocamlformat | `dune build @fmt` (SKIP without `.ocamlformat`) |
 
-23 native linters across 17 languages. The first 13 rows have dedicated CLI
-flags (`--eslint`, `--clippy`, …); the newer ten (phpstan → hlint) have **no
+24 native linters across 18 languages. The first 13 rows have dedicated CLI
+flags (`--eslint`, `--clippy`, …); the newer eleven (phpstan → ocamlformat) have **no
 dedicated flag** — they auto-dispatch whenever their language is detected,
 and SKIP cleanly when the tool isn't installed.
 

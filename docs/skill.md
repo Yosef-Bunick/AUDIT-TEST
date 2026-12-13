@@ -60,8 +60,8 @@ audit-test graph cli.py +5 -3         # both directions
 audit-test graph cli.py +5 -3 --json  # machine-readable
 ```
 
-Graph walks 10 languages (Python, JS/TS, Rust, Go, Java, Kotlin, Swift, PHP,
-C#, C/C++) and reports cross-language edges (subprocess calls, FFI bindings).
+Graph walks 11 languages (Python, JS/TS, Rust, Go, Java, Kotlin, Swift, PHP,
+C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindings).
 
 ## Project Knowledge
 
@@ -80,10 +80,10 @@ C#, C/C++) and reports cross-language edges (subprocess calls, FFI bindings).
 - Python phd: 60+ `ast` rules (incl. SEC8 MongoDB, AUTH1 FastAPI, LANG1 temp,
   BOTTLE1 await-in-loop, BOTTLE2 sync-in-async); polyglot: 80+ phd + 32 runtime
   regex rules (incl. K8s/YAML, Mongo injection, T-SQL exec)
-- Deep tree-sitter AST pass (72 rules) for JS/TS, Rust, Go, Java, C#, Kotlin,
-  Swift, PHP, C/C++ — grammars are core deps in pyproject.toml
-- 23 native linters; the 10 newer ones (phpstan, rubocop, swiftlint, detekt,
-  dart-analyze, scalafix, credo, zig-fmt, luacheck, hlint) have **no CLI
+- Deep tree-sitter AST pass (76 rules) for JS/TS, Rust, Go, Java, C#, Kotlin,
+  Swift, PHP, C/C++, OCaml — grammars are core deps in pyproject.toml
+- 24 native linters; the 11 newer ones (phpstan, rubocop, swiftlint, detekt,
+  dart-analyze, scalafix, credo, zig-fmt, luacheck, hlint, ocamlformat) have **no CLI
   flag** — they auto-dispatch per detected language
 - **v0.5 speed**: direct imports (no subprocess wrappers), AST walk caching,
   parallel quality tools (black∥ruff∥mypy∥pip-audit), background suite + linters,

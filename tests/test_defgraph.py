@@ -77,6 +77,25 @@ def test_rust_def_graph():
         assert g["main"] == {"helper"}
 
 
+def test_ocaml_def_graph():
+    with tempfile.TemporaryDirectory() as d:
+        p = _write(
+            Path(d),
+            "m.ml",
+            "let helper x = x + 1\nlet value = 42\n"
+            "let run y =\n  let local z = helper z in\n  local (helper y)\n"
+            "let main = fun () -> run value\n",
+        )
+        g = build_def_graph(p)
+        if g is None:
+            return
+        # plain values are not defs; local functions are
+        assert "value" not in g
+        assert g["main"] == {"run"}
+        assert g["run"] == {"local", "helper"}
+        assert g["local"] == {"helper"}
+
+
 def test_go_def_graph():
     with tempfile.TemporaryDirectory() as d:
         p = _write(
@@ -103,6 +122,7 @@ _LANG_SNIPPETS = {
     "m.php": "<?php\nfunction helper() {}\nfunction main() { helper(); }\n",
     "m.cs": "class M { void helper() {} void main() { helper(); } }\n",
     "m.c": "void helper() {}\nvoid main() { helper(); }\n",
+    "m.ml": "let helper () = ()\nlet main () = helper ()\n",
 }
 
 
@@ -146,6 +166,7 @@ _CHAIN_SNIPPETS = {
         "void b() { c(); } void a() { b(); } }\n"
     ),
     "m.c": ("void d() {}\nvoid c() { d(); }\nvoid b() { c(); }\nvoid a() { b(); }\n"),
+    "m.ml": "let d () = ()\nlet c () = d ()\nlet b () = c ()\nlet a () = b ()\n",
 }
 
 

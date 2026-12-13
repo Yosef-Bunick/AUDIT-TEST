@@ -83,6 +83,13 @@ _TS_SPECS: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {
         frozenset({"function_definition"}),
         frozenset({"call_expression"}),
     ),
+    # let_binding covers top-level and local `let`; _def_name keeps only the
+    # function-shaped ones (parameters, or a fun/function body).
+    ".ml": (
+        "ocaml",
+        frozenset({"let_binding"}),
+        frozenset({"application_expression"}),
+    ),
 }
 
 # Extension aliases sharing a spec
@@ -115,6 +122,7 @@ _IDENTIFIER_TYPES = frozenset(
         "simple_identifier",
         "type_identifier",
         "name",
+        "value_name",  # OCaml
     }
 )
 
@@ -165,6 +173,10 @@ def _load_language(name: str, ext: str):
             import tree_sitter_cpp as tscpp
 
             return ts.Parser(Language(tscpp.language()))
+        if name == "ocaml":
+            import tree_sitter_ocaml as tsocaml
+
+            return ts.Parser(Language(tsocaml.language_ocaml()))
     except ImportError:
         return None
     return None
@@ -173,8 +185,22 @@ def _load_language(name: str, ext: str):
 # ── tree-sitter extraction ────────────────────────────────────────────────
 
 
+def _ocaml_binding_name(node, src: bytes) -> str | None:
+    """Name of a function-shaped OCaml let_binding; None for plain values."""
+    pattern = node.child_by_field_name("pattern")
+    if pattern is None or pattern.type != "value_name":
+        return None
+    body = node.child_by_field_name("body")
+    is_function = any(c.type == "parameter" for c in node.children) or (
+        body is not None and body.type in ("fun_expression", "function_expression")
+    )
+    return src[pattern.start_byte : pattern.end_byte].decode() if is_function else None
+
+
 def _def_name(node, src: bytes) -> str | None:
     """Extract the defined name from a def node (name field, else declarator dig)."""
+    if node.type == "let_binding":
+        return _ocaml_binding_name(node, src)
     named = node.child_by_field_name("name")
     if named is not None and named.type in _IDENTIFIER_TYPES:
         return src[named.start_byte : named.end_byte].decode()

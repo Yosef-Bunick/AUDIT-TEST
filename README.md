@@ -3,8 +3,8 @@
 **One command. One policy. One fail-closed verdict.**
 
 Polyglot code auditor — syntax, wiring, PHD static analysis, runtime checks,
-test suite health, quality gates, deep tree-sitter AST rules, and 23 native
-linters across 21 languages. All in one shot. Zero config needed.
+test suite health, quality gates, deep tree-sitter AST rules, and 24 native
+linters across 22 languages. All in one shot. Zero config needed.
 
 [![Install](https://img.shields.io/badge/%F0%9F%9B%A0%EF%B8%8F-Install-f7a800)](#install)
 [![Usage](https://img.shields.io/badge/%F0%9F%93%90-Usage-7dd3a8)](#usage)
@@ -20,7 +20,7 @@ pip install audit-test
 
 This pulls the core Python linters automatically (**ruff, bandit, mypy, black,
 coverage**) plus the tree-sitter grammars behind the deep polyglot AST rules
-(JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP) — so the Python audit **and**
+(JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++, OCaml) — so the Python audit **and**
 the deep multi-language rules work out of the box, no separate setup.
 
 Want the heavier / niche scanners too (semgrep, pip-audit CVE scan, mutmut
@@ -197,7 +197,7 @@ All forms work — bare words, `-short`, or `--long`:
 | `stylelint` | | `--stylelint` | Stylelint (CSS/SCSS) |
 
 The newer per-language linters — **PHPStan, RuboCop, SwiftLint, detekt,
-dart analyze, Scalafix, Credo, zig fmt, Luacheck, HLint** — have no dedicated
+dart analyze, Scalafix, Credo, zig fmt, Luacheck, HLint, ocamlformat** — have no dedicated
 flag: they run automatically whenever their language is detected in the tree,
 and SKIP cleanly when the tool isn't installed.
 
@@ -360,8 +360,8 @@ audit-test graph cli.py +5 -3         # 5 forward, 3 back
 audit-test graph cli.py +5 -3 --json  # machine-readable for agents
 ```
 
-The graph walks **10 languages** — Python, JS/TS, Rust, Go, Java, Kotlin,
-Swift, PHP, C#, and C/C++ — and also reports **cross-language edges**:
+The graph walks **11 languages** — Python, JS/TS, Rust, Go, Java, Kotlin,
+Swift, PHP, C#, C/C++ and OCaml — and also reports **cross-language edges**:
 subprocess calls and FFI bindings that jump from one language into another.
 
 Add `--def <name>` to drop from file level to function level — an intra-file
@@ -373,7 +373,7 @@ audit-test graph cli.py --def main +3 -2      # 3 levels of callees, 2 of caller
 audit-test graph cli.py --def main --json     # machine-readable for agents
 ```
 
-Same 10 languages (Python via `ast`, the rest via the installed tree-sitter
+Same 11 languages (Python via `ast`, the rest via the installed tree-sitter
 grammars). Edges are name-based within one file: `obj.method()` reduces to
 `method`, so cross-file calls and dynamic dispatch aren't resolved. For a
 Python call graph that follows calls across files, use
@@ -511,7 +511,7 @@ python run_all_audits.py       # orchestrate all five into one report
 | suite | **Is the test suite healthy?** Runs pytest, classifies real vs pollution failures | [docs/suite.md](docs/suite.md) |
 | quality | **External gates + execution truth.** Black, ruff, mypy, CVE scan, coverage | [docs/quality.md](docs/quality.md) — Q0-Q8 |
 | encoding | **Is the source the right encoding?** Strict-decodes every text file (UTF-8 by default; configurable) | `#encoding` + `check` |
-| integrations | **External tools.** semgrep, bandit, opt-in MegaLinter, +23 native linters across 17 languages | [docs/integrations.md](docs/integrations.md) |
+| integrations | **External tools.** semgrep, bandit, opt-in MegaLinter, +24 native linters across 18 languages | [docs/integrations.md](docs/integrations.md) |
 
 > **wiring, phd and runtime aren't Python-only.** Python gets the full
 > `ast`-based rules; every other language gets a **portable, dependency-free
@@ -546,20 +546,25 @@ pass:
 | Zig | `*.zig` | `zig ast-check` | `zig test` | ✓ |
 | Lua | `*.lua` | `luac -p` | — | ✓ |
 | Haskell | `*.hs`, `*.lhs` | `stack`/`cabal` dry-run, else `ghc -fno-code` | `stack test` / `cabal test` | phd/runtime¹ |
-| OCaml | `dune-project`, `*.ml`, `*.mli` | `dune build @check` (SKIP without `dune-project`) | `dune test` | ✓² |
+| OCaml | `dune-project`, `*.ml`, `*.mli` | `dune build @check` (SKIP without `dune-project`) | `dune test` | ✓ AST² |
 | HTML / CSS | `*.html`, `*.css`, `*.scss` | tag-balance / brace-balance (structural, stdlib) | — | — |
 | SQL | `*.sql` | `sqlfluff parse` (ANSI; SKIP if not installed) | — | phd/runtime¹ |
 
 ¹ Wiring/phd/runtime via the [Polyglot audits](#polyglot-audits) engine —
 portable rules for every language, plus a **deep tree-sitter AST pass** for
-JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP and C/C++. C/C++, Haskell and
+JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++ and OCaml. C/C++, Haskell and
 SQL get phd + runtime but not wiring (linkage/exports make dead-symbol
 detection unreliable there).
 
 ² OCaml wiring reads exports from the `.mli`: only top-level values an
 interface hides can be flagged dead; an `.ml` with no `.mli` (or whose `.mli`
-uses `include` / `module type of`) is treated as all-public. `_build/` and
-`_opam/` are never scanned. OCaml rules run on comment-masked source (nested `(* *)`).
+uses `include` / `module type of`) is treated as all-public — except modules
+of a dune `executable`/`test`, which are private to that program and fully
+checked. `_build/` and `_opam/` are never scanned. OCaml rules run on
+comment-masked source (nested `(* *)`). The AST pass adds raising lookups with
+no enclosing handler (`Hashtbl.find`, `int_of_string`, … — skipped where
+`Base`/`Core` shadow them), silent catch-all handlers in any case position,
+`==` against a literal, and god functions.
 
 Restrict detection with `[audit] languages = ["python", "go"]` in
 `audit-code.toml` (empty list = auto-detect all).
@@ -573,7 +578,7 @@ rule set** (76 phd + 32 runtime regex rules) driven by a per-language
 Detection is by extension in a single tree walk, so a language needs **no
 toolchain** — pure-Kotlin or pure-Elixir repos are scanned out of the box.
 
-On top of that, nine languages get a **deep tree-sitter AST pass** — 72
+On top of that, ten languages get a **deep tree-sitter AST pass** — 76
 structural rules that regex can't reach: `useState` state that's never read,
 empty catch blocks found by node type (not brace-guessing), unsafe casts,
 `goto`, `using namespace` in headers, god functions, and more. The grammars
@@ -584,8 +589,8 @@ reports an explicit `SKIP` note — never a silent downgrade.
 
 | Tier | Languages |
 |---|---|
-| Deep AST (tree-sitter) + portable rules | JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++ |
-| Portable rules (wiring/phd/runtime) | Ruby, Dart, Scala, Elixir, Zig, Lua, Haskell, OCaml, SQL, CSS/SCSS |
+| Deep AST (tree-sitter) + portable rules | JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++, OCaml |
+| Portable rules (wiring/phd/runtime) | Ruby, Dart, Scala, Elixir, Zig, Lua, Haskell, SQL, CSS/SCSS |
 
 What each portable audit looks for:
 
@@ -600,7 +605,8 @@ What each portable audit looks for:
   Java `String ==`, C# sync-over-async, Swift `try!`/`fatalError`/force-unwrapped
   optionals, Kotlin `!!`/`GlobalScope`, unsafe C (`gets`/`strcpy`, unchecked
   `malloc`), PHP SQL string interpolation, Haskell `unsafePerformIO`, OCaml `Obj.magic` /
-  `Marshal.from_*` / shell-invoking `Sys.command`, SQL
+  `Marshal.from_*` / `input_value` / shell-invoking `Sys.command` and `sh -c`,
+  manual `Mutex.lock`, `nan` comparisons, SQL
   `DELETE`/`UPDATE` without a `WHERE`.
 - **runtime** — debug leftovers (`console.log`, `System.out.println`,
   `var_dump`, `IO.inspect`), debt markers (TODO/FIXME/XXX/HACK), unbounded loops,
@@ -734,6 +740,7 @@ Grep the codebase for the current list, or see [ROADMAP.md](ROADMAP.md#needs-fix
 | Zig | `zig fmt` |
 | Lua | `luacheck` |
 | Haskell | `hlint` |
+| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`) |
 
 Plus **MegaLinter** as an opt-in umbrella scan (`audit-test megalinter`) —
 thorough but slow, so it never runs by default.

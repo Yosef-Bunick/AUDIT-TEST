@@ -96,9 +96,9 @@ class LangSpec:
     # the wiring scan run, so prose inside a comment is neither a finding nor
     # a "reference". Shared rules (debt markers, secrets) still see raw text.
     mask: Callable[[str], str] | None = None
-    # (path, corpus) -> True for a file whose every definition is public API
-    # (e.g. an OCaml .ml with no .mli): wiring must not flag anything there.
-    exports_all: Callable[[Path, dict[Path, str]], bool] | None = None
+    # (path, corpus, root) -> True for a file whose every definition is public
+    # API (e.g. an OCaml library .ml with no .mli): wiring flags nothing there.
+    exports_all: Callable[[Path, dict[Path, str], Path], bool] | None = None
 
 
 def _rule(rule_id, severity, message, pattern, flags=0, unless_file=None) -> Rule:
@@ -996,13 +996,39 @@ def mask_ocaml_comments(text: str) -> str:
 _OCAML_OPAQUE_MLI = re.compile(r"\binclude\b|\bmodule\s+type\s+of\b")
 
 
-def _ocaml_exports_all(path: Path, sources: dict[Path, str]) -> bool:
-    """True when every top-level value of *path* may be public: a .ml with
-    no .mli in the corpus, or one whose .mli exports unnamed values."""
+# dune stanzas: executables and tests link their modules privately; a library
+# exposes every module without an .mli to its dependants.
+_DUNE_PRIVATE_STANZA = re.compile(r"\((?:executables?|tests?)\b")
+_DUNE_LIBRARY_STANZA = re.compile(r"\(library\b")
+_DUNE_COMMENT = re.compile(r";[^\n]*")
+
+
+def _dune_dir_is_private(directory: Path, encoding: str) -> bool:
+    """True when the directory's `dune` file builds only executables/tests,
+    so no module in it is visible outside that program."""
+    try:
+        text = (directory / "dune").read_text(encoding=encoding, errors="replace")
+    except OSError:
+        return False
+    text = _DUNE_COMMENT.sub("", text)
+    return bool(_DUNE_PRIVATE_STANZA.search(text)) and not (
+        _DUNE_LIBRARY_STANZA.search(text)
+    )
+
+
+def _ocaml_exports_all(path: Path, sources: dict[Path, str], root: Path) -> bool:
+    """True when every top-level value of *path* may be public.
+
+    With an .mli, only an opaque one (include / module type of) exports
+    everything. Without one, a module of a dune executable/test is private to
+    that program; anything else (a library, or no dune file) is all-public.
+    """
     if path.suffix != ".ml":
         return False
     mli = sources.get(path.with_suffix(".mli"))
-    return mli is None or _OCAML_OPAQUE_MLI.search(mli) is not None
+    if mli is not None:
+        return _OCAML_OPAQUE_MLI.search(mli) is not None
+    return not _dune_dir_is_private(path.parent, configured_encoding(root))
 
 
 _OCAML = LangSpec(
@@ -1010,7 +1036,8 @@ _OCAML = LangSpec(
     extensions=(".ml", ".mli"),
     # Top-level (column-0) value bindings. A name listed in the .mli is
     # referenced by its `val` line, so only interface-hidden values can come
-    # out dead; files with no .mli are all-public (exports_all).
+    # out dead; library files with no .mli are all-public (exports_all), while
+    # dune executable/test modules are private and fully checked.
     defs=(
         _defp(
             r"(?m)^let(?:\[@[^\]\n]*\])?\s+(?:rec\s+)?"
@@ -1029,16 +1056,39 @@ _OCAML = LangSpec(
         _rule(
             "poly-ocaml-unmarshal",
             Severity.HIGH,
-            "Marshal deserialisation is not type-safe — untrusted bytes can "
-            "crash or corrupt memory",
-            r"\bMarshal\.from_(?:string|bytes|channel)\b",
+            "Marshal / input_value deserialisation is not type-safe — untrusted "
+            "bytes can crash or corrupt memory (OSEC-2026-01, OSEC-2026-18)",
+            r"\bMarshal\.from_(?:string|bytes|channel)\b|\binput_value\b",
         ),
         _rule(
             "poly-shell-exec",
             Severity.HIGH,
             "command run through the shell — injection risk, prefer "
             "Unix.create_process / open_process_args with an argv array",
-            r"\bSys\.command\b|\bUnix\.(?:system|open_process(?:_in|_out|_full)?)\b",
+            r"\bSys\.command\b|\bUnix\.(?:system|open_process(?:_in|_out|_full)?)\b"
+            # exec*/create_process with an explicit `sh -c` argv is the same thing
+            r"|\[\|\s*\"(?:/bin/|/usr/bin/)?(?:ba|da|z)?sh\"\s*;\s*\"-c\"",
+        ),
+        _rule(
+            "poly-ocaml-dynlink-unsafe",
+            Severity.HIGH,
+            "Dynlink.allow_unsafe_modules true — loaded code can break type safety",
+            r"\bDynlink\.allow_unsafe_modules\s+true\b",
+        ),
+        _rule(
+            "poly-ocaml-mutex-unprotected",
+            Severity.MEDIUM,
+            "manual Mutex.lock — an exception before unlock leaves it held "
+            "(deadlock); use Mutex.protect",
+            r"\bMutex\.lock\b",
+        ),
+        _rule(
+            "poly-ocaml-nan-compare",
+            Severity.MEDIUM,
+            "comparison with nan is always false (or always true for <>) — "
+            "use Float.is_nan",
+            r"\b(?:if|when|assert)\b[^\n;]*?(?:[^<>:=!]=|<>|==|!=)\s*(?:Float\.)?nan\b"
+            r"|\b(?:if|when|assert)\b[^\n;]*?\b(?:Float\.)?nan\s*(?:=|<>|==|!=)(?!=)",
         ),
         _rule(
             "poly-ocaml-unsafe-access",
@@ -1054,6 +1104,8 @@ _OCAML = LangSpec(
             Severity.MEDIUM,
             "partial function (List.hd / tl / nth, Option.get) raises on bad input",
             r"\bList\.(?:hd|tl|nth)\b|\bOption\.get\b",
+            # Base/Core shadow these with option-returning versions.
+            unless_file=r"\bopen!?\s+(?:Base|Core|Core_kernel)\b",
         ),
         _rule(
             "poly-broad-catch",
@@ -1286,6 +1338,13 @@ try:
 except ImportError as exc:
     _ast_skip_or_raise(exc, "cpp")
 
+try:
+    from audit_code.adapters.ocaml.phd import run as _ocaml_ast_run
+except ModuleNotFoundError as exc:
+    _ast_skip_or_raise(exc, "ocaml")
+else:
+    _AST_CHECKS["ocaml"] = _ocaml_ast_run
+
 # Extension → canonical language, for single-walk detection.
 _EXT_LANG: dict[str, str] = {}
 for _spec in _ALL_SPECS:
@@ -1374,7 +1433,7 @@ def wiring_scan(root: Path, sources: dict[Path, str], spec: LangSpec) -> list[Fi
 
     definitions: dict[str, list[tuple[Path, int]]] = {}
     for path, text in sources.items():
-        if spec.exports_all is not None and spec.exports_all(path, sources):
+        if spec.exports_all is not None and spec.exports_all(path, sources, root):
             continue
         for dp in spec.defs:
             for m in dp.regex.finditer(text):

@@ -24,6 +24,7 @@ from audit_code.integrations import (
     go_vet,
     golangci_lint,
     htmlhint,
+    ocamlformat,
     pmd,
     prettier,
     rustfmt,
@@ -181,6 +182,37 @@ def test_language_wrappers_skip_when_tool_missing(tmp_path, monkeypatch):
         r = mod.run(tmp_path)
         assert r.status == AuditStatus.SKIP, f"{mod.__name__} should SKIP"
         assert r.tool_missing is True
+
+
+def test_ocamlformat_skips_without_opt_in(tmp_path):
+    # No .ocamlformat → the project has not opted in; SKIP, never a pass.
+    r = ocamlformat.run(tmp_path)
+    assert r.status == AuditStatus.SKIP and ".ocamlformat" in r.stdout
+    assert r.tool_missing is False
+
+
+def test_ocamlformat_skips_when_binary_missing(tmp_path, monkeypatch):
+    # dune would exit 1 for a missing ocamlformat — must not read as drift.
+    (tmp_path / ".ocamlformat").write_text("profile = default\n", encoding="utf-8")
+    monkeypatch.setattr(ocamlformat.shutil, "which", lambda _n: None)
+    r = ocamlformat.run(tmp_path)
+    assert r.status == AuditStatus.SKIP and r.tool_missing is True
+
+
+def test_ocamlformat_drift_is_medium_warn(tmp_path, monkeypatch):
+    (tmp_path / ".ocamlformat").write_text("profile = default\n", encoding="utf-8")
+    monkeypatch.setattr(ocamlformat.shutil, "which", lambda n: PY)
+    seen = {}
+
+    def fake(exe, cmd, audit_id, root, timeout, **kw):
+        seen.update(cmd=cmd, **kw)
+        return _run("import sys; sys.exit(1)", tmp_path, **kw)
+
+    monkeypatch.setattr(ocamlformat, "_run_tool", fake)
+    r = ocamlformat.run(tmp_path)
+    assert seen["cmd"][:3] == ["dune", "build", "@fmt"]
+    assert r.status == AuditStatus.WARN
+    assert r.findings[0].severity == Severity.MEDIUM
 
 
 def test_clang_tidy_skips_without_compile_commands(tmp_path):
