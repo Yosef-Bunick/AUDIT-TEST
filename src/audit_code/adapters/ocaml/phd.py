@@ -28,6 +28,10 @@ from audit_code.audit_shared import configured_encoding
 from audit_code.models import Finding, Severity
 
 _PARSER = ts.Parser(Language(tsocaml.language_ocaml()))
+_MLI_PARSER = ts.Parser(Language(tsocaml.language_ocaml_interface()))
+# cppo preprocessor source (`#ifdef`, `#include`, ... at column 0): not OCaml
+# until cppo runs, so a parse failure there is not a syntax error.
+_CPPO = re.compile(rb"^#\s*(?:if|ifdef|ifndef|else|elif|endif|include|define)\b", re.M)
 
 # Raising function → its non-raising variant.
 _RAISING = {
@@ -60,6 +64,28 @@ _FUNC_BODIES = frozenset({"fun_expression", "function_expression"})
 # (option-returning) versions, so module-qualified lookups there do not raise.
 STDLIB_SHADOWED = re.compile(r"\bopen!?\s+(?:Base|Core|Core_kernel)\b")
 _GOD_FUNC_LINES = 120
+# Calls that block the OS thread — inside Lwt/Eio code they stall every fiber.
+_BLOCKING = frozenset(
+    {
+        "Unix.sleep", "Unix.sleepf", "Thread.delay", "Thread.join",
+        "Unix.read", "Unix.write", "Unix.single_write", "Unix.recv",
+        "Unix.recvfrom", "Unix.send", "Unix.sendto", "Unix.accept",
+        "Unix.connect", "Unix.select", "Unix.wait", "Unix.waitpid",
+        "Unix.system", "Sys.command", "input_line", "read_line",
+        "really_input", "really_input_string", "open_in", "open_in_bin",
+        "open_out", "open_out_bin", "In_channel.input_all",
+        "In_channel.input_line", "In_channel.with_open_text",
+        "In_channel.with_open_bin", "Out_channel.with_open_text",
+        "Out_channel.with_open_bin",
+    }
+)  # fmt: skip
+# A function is async code when its own text uses Lwt/Eio explicitly.
+_ASYNC_CODE = re.compile(
+    r"\b(?:Lwt|Lwt_unix|Lwt_io|Lwt_list|Lwt_stream|Eio|Eio_unix)\."
+)
+# Lwt_list's _s variants run one promise after another — the await-in-a-loop
+# of Lwt; the _p variants run them concurrently.
+_SEQUENTIAL_LWT = re.compile(r"^Lwt_list\.(\w+)_s$")
 
 
 def _text(node, src: bytes) -> str:
@@ -240,12 +266,102 @@ def _check_god_function(node, src, path, root, out, ctx) -> None:
     )
 
 
+def _call_name(node, src) -> str | None:
+    if node.type != "application_expression":
+        return None
+    fn = node.child_by_field_name("function")
+    if fn is None or fn.type != "value_path":
+        return None
+    return _text(fn, src).replace(" ", "")
+
+
+def _enclosing_function(node):
+    p = node.parent
+    while p is not None:
+        if p.type == "let_binding" and _is_function_binding(p):
+            return p
+        p = p.parent
+    return None
+
+
+def _check_blocking_in_async(node, src, path, root, out, ctx) -> None:
+    name = _call_name(node, src)
+    if name not in _BLOCKING:
+        return
+    fn = _enclosing_function(node)
+    if fn is None or not _ASYNC_CODE.search(_text(fn, src)):
+        return
+    out.append(
+        _finding(
+            "ml-ast-blocking-in-async",
+            Severity.HIGH,
+            f"{name} blocks the OS thread inside Lwt/Eio code — every other "
+            "fiber stalls; use the Lwt_unix / Lwt_io / Eio equivalent",
+            path,
+            root,
+            node,
+        )
+    )
+
+
+def _check_sequential_lwt(node, src, path, root, out, ctx) -> None:
+    name = _call_name(node, src)
+    m = _SEQUENTIAL_LWT.match(name or "")
+    if not m:
+        return
+    out.append(
+        _finding(
+            "ml-ast-sequential-lwt",
+            Severity.MEDIUM,
+            f"{name} awaits each element in turn — if the items are "
+            f"independent, Lwt_list.{m.group(1)}_p runs them concurrently",
+            path,
+            root,
+            node,
+        )
+    )
+
+
 _RULES = (
     _check_unhandled_raise,
     _check_swallowed_exn,
     _check_physical_eq,
     _check_god_function,
+    _check_blocking_in_async,
+    _check_sequential_lwt,
 )
+
+# The bottleneck command's view of the two async rules (BOTTLE2 / BOTTLE1).
+BOTTLENECK_RULES = {
+    "ml-ast-blocking-in-async": "BOTTLE2",
+    "ml-ast-sequential-lwt": "BOTTLE1",
+}
+
+
+def parse_errors(
+    files: list[Path], encoding: str = "utf-8"
+) -> list[tuple[Path, int, str]]:
+    """``(path, line, message)`` for each .ml/.mli that does not parse. An
+    .mli uses the interface grammar; the line is the first ERROR / MISSING
+    node. cppo sources are skipped (not OCaml until preprocessed)."""
+    errors: list[tuple[Path, int, str]] = []
+    for path in files:
+        if path.suffix not in (".ml", ".mli"):
+            continue
+        try:
+            src = path.read_text(encoding=encoding, errors="replace").encode()
+        except OSError:
+            continue
+        if ".cppo" in path.name or _CPPO.search(src):
+            continue
+        parser = _MLI_PARSER if path.suffix == ".mli" else _PARSER
+        root = parser.parse(src).root_node
+        if not root.has_error:
+            continue
+        bad = next((n for n in _walk(root) if n.type == "ERROR" or n.is_missing), root)
+        what = f"missing {bad.type}" if bad.is_missing else "syntax error"
+        errors.append((path, bad.start_point[0] + 1, what))
+    return errors
 
 
 def run(root: Path, files: list[Path]) -> list[Finding]:

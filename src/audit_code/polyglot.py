@@ -67,9 +67,6 @@ class Rule:
     # Skip the rule for a whole file whose text matches this (a file-level
     # context that makes the pattern legitimate there).
     unless_file: re.Pattern | None = None
-    # Apply the rule only in files whose text matches this (a file-level
-    # context that makes the pattern a problem there).
-    only_if_file: re.Pattern | None = None
 
 
 @dataclass(frozen=True)
@@ -104,16 +101,13 @@ class LangSpec:
     exports_all: Callable[[Path, dict[Path, str], Path], bool] | None = None
 
 
-def _rule(
-    rule_id, severity, message, pattern, flags=0, unless_file=None, only_if_file=None
-) -> Rule:
+def _rule(rule_id, severity, message, pattern, flags=0, unless_file=None) -> Rule:
     return Rule(
         rule_id,
         severity,
         message,
         re.compile(pattern, flags),
         re.compile(unless_file) if unless_file else None,
-        re.compile(only_if_file) if only_if_file else None,
     )
 
 
@@ -1137,14 +1131,6 @@ _OCAML = LangSpec(
             # In a ppx_expect test, printing *is* the assertion.
             unless_file=r"let%expect_test\b|\[%expect\b",
         ),
-        _rule(
-            "poly-ocaml-blocking-in-async",
-            Severity.MEDIUM,
-            "blocking sleep in Lwt/Eio code stalls every fiber on the scheduler "
-            "— use Lwt_unix.sleep / Eio.Time.sleep",
-            r"\bUnix\.sleepf?\b|\bThread\.delay\b",
-            only_if_file=r"\b(?:Lwt|Lwt_unix|Lwt_main|Eio|Eio_main)\.",
-        ),
         _UNBOUNDED,
     ),
 )
@@ -1522,8 +1508,6 @@ def _apply_rules(
             if fetch_shadowed and rule.rule_id == "poly-js-fetch-no-signal":
                 continue
             if rule.unless_file is not None and rule.unless_file.search(text):
-                continue
-            if rule.only_if_file is not None and not rule.only_if_file.search(text):
                 continue
             for m in rule.pattern.finditer(text):
                 findings.append(

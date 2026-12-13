@@ -71,7 +71,11 @@ ALL_MODULES = {
     "htmlhint",
     "stylelint",
     "megalinter",
+    "ocaml-mutation",
 }
+# Slow, opt-in modules: they run only when named, never via --skip's
+# "everything except" set.
+_OPT_IN_MODULES = {"megalinter", "ocaml-mutation"}
 
 
 def _is_gate_mode() -> bool:
@@ -225,6 +229,11 @@ def build_audit_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--megalinter", action="store_true", help="Run MegaLinter (opt-in, slow)"
     )
+    parser.add_argument(
+        "--ocaml-mutation",
+        action="store_true",
+        help="OCaml mutation testing via dune test (opt-in, slow)",
+    )
     parser.add_argument("--deps", action="store_true", help="Run dependency scanner")
     parser.add_argument(
         "--req",
@@ -310,7 +319,7 @@ def _resolve_modules(args: argparse.Namespace) -> set[str] | None:
         }
         raw = {s.strip() for s in re.split(r"[, ]+", args.skip) if s.strip()}
         skip_set = {_MODULE_SHORT.get(x, x) for x in raw}
-        result = ALL_MODULES - skip_set
+        result = ALL_MODULES - skip_set - _OPT_IN_MODULES
         # --min further restricts: skip runtime + suite (slow checks)
         if args.min:
             slow = {"runtime", "suite", "tests", "lint"}
@@ -371,9 +380,33 @@ def run_gate_cmd(args: argparse.Namespace) -> int:
         "\N{RABBIT}  github.com/Yosef-Bunick/AUDIT-TEST — audit-test by Yosef Bunick  \N{RABBIT}"
     )
     target_root = find_target_root(args.path)
+    severity = None if args.info else ("MEDIUM" if args.medium else "HIGH")
     return gate_main(
-        target_root, fast=args.fast, no_static=args.no_static, kill_pct=args.kill
+        target_root,
+        fast=args.fast,
+        no_static=args.no_static,
+        kill_pct=args.kill,
+        severity=severity,
+        verbose=args.verbose,
     )
+
+
+# Bare words the README documents for the gate (`gate fast`, `gate medium`).
+_GATE_WORDS = {
+    "fast": "--fast",
+    "high": "--high",
+    "medium": "--medium",
+    "info": "--info",
+}
+
+
+def _gate_argv(argv: list[str]) -> list[str]:
+    """Map the gate's bare-word shortcuts to flags (values after -p are kept)."""
+    out: list[str] = []
+    for i, a in enumerate(argv):
+        prev = argv[i - 1] if i else ""
+        out.append(a if prev in ("--path", "-p", "--kill") else _GATE_WORDS.get(a, a))
+    return out
 
 
 def _force_utf8_output() -> None:
@@ -1252,8 +1285,32 @@ def _bottleneck_static(target: Path) -> dict:
         start = next(i for i, ln in enumerate(lines) if ln.strip() in ("{", "{}"))
         data = json.loads("\n".join(lines[start:]))
     except (StopIteration, json.JSONDecodeError):
-        return {"BOTTLE1": [], "BOTTLE2": []}
-    return {cid: data.get(cid, []) for cid in ("BOTTLE1", "BOTTLE2")}
+        data = {}
+    found = {cid: list(data.get(cid, [])) for cid in ("BOTTLE1", "BOTTLE2")}
+    for cid, items in _bottleneck_ocaml(target).items():
+        found[cid].extend(items)
+    return found
+
+
+def _bottleneck_ocaml(target: Path) -> dict:
+    """OCaml's BOTTLE1/BOTTLE2: sequential Lwt_list.*_s, and blocking calls
+    inside Lwt/Eio functions — from the OCaml AST pass."""
+    from audit_code import polyglot
+
+    files = polyglot.detect(target).get("ocaml")
+    if not files:
+        return {}
+    try:
+        from audit_code.adapters.ocaml.phd import BOTTLENECK_RULES
+        from audit_code.adapters.ocaml.phd import run as ocaml_ast
+    except ModuleNotFoundError:
+        return {}  # grammar missing: the phd audit already reports the SKIP
+    found: dict[str, list[dict]] = {"BOTTLE1": [], "BOTTLE2": []}
+    for f in ocaml_ast(target, files):
+        cid = BOTTLENECK_RULES.get(f.rule_id)
+        if cid:
+            found[cid].append({"file": f.file, "line": f.line, "msg": f.message})
+    return found
 
 
 def _bottleneck_hotspots(prof: dict) -> dict:
@@ -1385,6 +1442,7 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
             "bottle — find performance bottlenecks (static + runtime)\n\n"
             "  bottle                 static scan: BOTTLE1 await-in-loop (MEDIUM),\n"
             "                         BOTTLE2 sync blocking I/O in async def (HIGH)\n"
+            "                         (OCaml: Lwt_list.*_s / blocking calls in Lwt/Eio)\n"
             "  bottleneck | B         same command, other spellings\n"
             "  bottle tests           + scalene runtime profile of the pytest suite\n"
             "  bottle app.py          + scalene runtime profile of a script\n"
@@ -1477,7 +1535,7 @@ def main():
         gate_idx = next(i for i, a in enumerate(sys.argv) if a == "gate")
         sys.argv = sys.argv[:gate_idx] + sys.argv[gate_idx + 1 :]
         parser = build_gate_parser()
-        args = parser.parse_args()
+        args = parser.parse_args(_gate_argv(sys.argv[1:]))
         sys.exit(run_gate_cmd(args))
     elif _is_check_mode():
         _handle_check()
@@ -1541,6 +1599,7 @@ def _expand_bare_words() -> None:
         "req": "--req",
         "stylelint": "--stylelint",
         "megalinter": "--megalinter",
+        "ocaml-mutation": "--ocaml-mutation",
         # module shortcuts
         "q": "--quality",
         "w": "--wiring",

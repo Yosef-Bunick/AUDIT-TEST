@@ -1,11 +1,13 @@
 """OCaml adapter — `dune build @check` is the real syntax+type gate for a dune
-project. Bare .ml files without dune-project cannot be judged (module
-resolution needs the build's library graph), so that case is an honest SKIP."""
+project. Without dune (or without a dune-project, where module resolution
+cannot work) the files are still parsed with the tree-sitter grammar: syntax
+errors FAIL, but a clean parse stays a SKIP — types were never checked."""
 
 import re
 from pathlib import Path
 
-from audit_code.adapters.base import LanguageAdapter, run_tool, which
+from audit_code.adapters.base import LanguageAdapter, rel, run_tool, which
+from audit_code.audit_shared import configured_encoding
 from audit_code.models import Severity
 
 # dune/ocaml diagnostics:
@@ -70,11 +72,15 @@ class OCamlAdapter(LanguageAdapter):
     def check_files(cls, root: Path, files: list):
         dune = which("dune")
         if not dune:
-            return cls.skip("dune not found — cannot check syntax", True)
+            return cls._parse_only(
+                root, files, "dune not found — types not checked", tool_missing=True
+            )
         if not (root / "dune-project").exists():
-            return cls.skip(
-                f"{len(files)} OCaml file(s) but no dune-project — bare files "
-                "cannot be checked (module resolution needs a dune build)"
+            return cls._parse_only(
+                root,
+                files,
+                f"{len(files)} OCaml file(s) but no dune-project — types not "
+                "checked (module resolution needs a dune build)",
             )
 
         rc, out, err = run_tool([dune, "build", "@check", "--root", "."], root)
@@ -98,6 +104,25 @@ class OCamlAdapter(LanguageAdapter):
             findings.append(cls.finding(f"dune build failed (rc={rc}): {tail}"))
         notes = [f"{len(files)} OCaml file(s) checked via dune build @check"]
         return cls.result(findings, notes)
+
+    @classmethod
+    def _parse_only(cls, root: Path, files: list, reason: str, tool_missing=False):
+        """Toolchain-free fallback: parse errors FAIL; a clean parse is a SKIP."""
+        try:
+            from audit_code.adapters.ocaml.phd import parse_errors
+        except ModuleNotFoundError:
+            return cls.skip(reason, tool_missing)
+        errors = parse_errors([Path(f) for f in files], configured_encoding(Path(root)))
+        if not errors:
+            return cls.skip(
+                f"{reason}; all {len(files)} file(s) parse (tree-sitter)",
+                tool_missing,
+            )
+        findings = [
+            cls.finding(f"{msg} (tree-sitter parse)", file=rel(p, root), line=line)
+            for p, line, msg in errors
+        ]
+        return cls.result(findings, [f"{reason}; parse-only check"])
 
     @staticmethod
     def test_command(target_root: Path) -> list | None:

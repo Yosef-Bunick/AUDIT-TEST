@@ -1693,17 +1693,29 @@ def test_ocaml_detected_by_extension(tmp_path):
     assert len(polyglot.detect(tmp_path)["ocaml"]) == 2
 
 
-def test_ocaml_blocking_sleep_only_in_async_files(tmp_path):
-    lwt = _run(
+def test_ocaml_ast_blocking_and_sequential_lwt(tmp_path):
+    res = _run(
         tmp_path,
-        "runtime",
+        "phd",
         "ocaml",
         "srv.ml",
-        "let tick () = Unix.sleepf 0.5; Lwt.return_unit\n",
+        "let load p = In_channel.with_open_text p In_channel.input_all\n"
+        "let handler r =\n"
+        "  Unix.sleepf 0.1;\n"
+        "  Lwt.return r\n"
+        "let all xs = Lwt_list.iter_s (fun x -> Lwt_io.printl x) xs\n"
+        "let par xs = Lwt_list.iter_p (fun x -> Lwt_io.printl x) xs\n"
+        'let main () = Lwt_main.run (handler (load "c"))\n',
     )
-    assert "poly-ocaml-blocking-in-async" in _ids(lwt)
-    plain = _run(tmp_path, "runtime", "ocaml", "cli.ml", "let wait () = Unix.sleep 1\n")
-    assert "poly-ocaml-blocking-in-async" not in _ids(plain)
+    got = {(f.rule_id, f.line, f.severity) for f in res.findings}
+    assert ("ml-ast-blocking-in-async", 3, Severity.HIGH) in got
+    assert ("ml-ast-sequential-lwt", 5, Severity.MEDIUM) in got
+    lines = {
+        ln
+        for rid, ln, _ in got
+        if rid.startswith("ml-ast-") and rid != "ml-ast-god-func"
+    }
+    assert lines == {3, 5}  # sync helper, iter_p and the Lwt_main driver stay clean
 
 
 def test_collect_dead_symbols_covers_portable_languages(tmp_path):
@@ -1722,3 +1734,23 @@ def test_collect_dead_symbols_covers_portable_languages(tmp_path):
         "ocaml"
     }
     assert all({"name", "file", "line", "kind"} <= d.keys() for d in dead)
+
+
+def test_readme_rule_count_matches_specs():
+    """The README's portable-rule count is derived, so it must not drift."""
+    import re
+    from pathlib import Path
+
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(
+        encoding="utf-8"
+    )
+    m = re.search(
+        r"\((\d+) phd \+ (\d+) runtime regex rules across (\d+) languages\)", readme
+    )
+    assert m, "README rule-count sentence missing"
+    specs = polyglot._ALL_SPECS
+    assert tuple(map(int, m.groups())) == (
+        sum(len(s.phd_rules) for s in specs),
+        sum(len(s.runtime_rules) for s in specs),
+        len(specs),
+    )

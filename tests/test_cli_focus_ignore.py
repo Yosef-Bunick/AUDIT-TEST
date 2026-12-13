@@ -213,5 +213,6 @@ def test_run_gate_cmd_delegates(monkeypatch):
         fast = True
         no_static = False
         kill = 60
+        medium = info = verbose = False
 
     assert cli.run_gate_cmd(NS()) == 7

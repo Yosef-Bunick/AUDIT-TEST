@@ -502,3 +502,44 @@ def test_cli_compare_runs(tmp_path):
     )
     assert out.returncode == 0
     assert "p1" in out.stdout
+
+
+# ── OCaml: profiled by the tree-sitter walk, ranked by compare --audit ──
+
+
+def _ocaml_project(root):
+    root.mkdir()
+    (root / "lib.ml").write_text(
+        "module Util = struct\n  let clamp x = x\n  let _p x = x\nend\n"
+        "let render_frame n = for i = 0 to n do ignore i done\n"
+        "let hidden y = Owl.Mat.zeros y y\n"
+        "let value = 3\n",
+        encoding="utf-8",
+    )
+    (root / "lib.mli").write_text("val render_frame : int -> unit\n", encoding="utf-8")
+    (root / "run.ml").write_text("let go c = Sys.command c\n", encoding="utf-8")
+    return root
+
+
+def test_profile_counts_ocaml(tmp_path):
+    root = _ocaml_project(tmp_path / "ml")
+    rep = profiler.profile_project(
+        root,
+        config={"profile": {"pipeline_verbs": ["render"], "heavy_libs": ["Owl"]}},
+    )
+    s = rep["structure"]
+    assert s["file_count"] == 2
+    assert s["function_count"] == 5  # clamp, _p, render_frame, hidden, go
+    # .mli hides `hidden`; run.ml has no .mli so `go` is public
+    assert [f["name"] for f in s["public_functions"]] == ["render_frame", "go"]
+    assert s["classes"] == {"Util": ["clamp"]}
+    assert s["loop_count"] == 1
+    assert {"Owl", "Sys"} <= set(s["imports"])
+    assert rep["performance"]["compute_ops"] == 1
+    assert rep["architecture"]["pipeline_stages"] == ["render_frame"]
+
+
+def test_compare_audit_counts_ocaml_high(tmp_path):
+
+    counts = profiler.audit_high_counts(_ocaml_project(tmp_path / "ml"))
+    assert counts["phd_high"] >= 1  # Sys.command → poly-shell-exec (HIGH)

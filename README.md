@@ -195,6 +195,7 @@ All forms work — bare words, `-short`, or `--long`:
 | `cppcheck` | | `--cppcheck` | cppcheck (C++) |
 | `htmlhint` | | `--htmlhint` | HTMLHint (HTML) |
 | `stylelint` | | `--stylelint` | Stylelint (CSS/SCSS) |
+| `ocaml-mutation` | | `--ocaml-mutation` | OCaml mutation testing via `dune test` (opt-in, slow) |
 
 The newer per-language linters — **PHPStan, RuboCop, SwiftLint, detekt,
 dart analyze, Scalafix, Credo, zig fmt, Luacheck, HLint, ocamlformat** — have no dedicated
@@ -269,6 +270,17 @@ audit-test gate fast           # skip mutation (G4)
 audit-test gate -p <dir>      # gate a specific project
 ```
 
+OCaml changes (`.ml` / `.mli`) get the same ladder where a toolchain-free
+equivalent exists: G0 parses each changed file with the tree-sitter grammar
+(cppo sources skipped), G1 runs the OCaml wiring/phd/runtime rules at HEAD and
+with your changes, and G2 runs `dune test` — failing closed when dune or
+`dune-project` is missing. G3 runs the suite under bisect_ppx (projects that opt
+in with `(instrumentation (backend bisect_ppx))`) and fails on changed functions
+or lines that never execute; G4 injects type-preserving mutants into the
+changed lines (comparisons, `&&`/`||`, `+`/`-`, `true`/`false`, off-by-one) and
+re-runs `dune test`. Anything that cannot run is listed as NOT proven in the
+verdict — never counted as a pass.
+
 ### Project profiling
 
 Read and AST-parse every source file **once** to size up a project, or rank
@@ -288,6 +300,9 @@ audit-test compare --skip a,b         # ignore named subdirs
 architecture (monolith vs modular + pipeline stages), runtime/performance
 signals, and — when configured — capability keyword buckets. `compare` lays
 that out as one row per subproject; `--audit` adds a HIGH-findings column.
+Python and OCaml sources are both profiled (for OCaml a module counts as a
+class and the `.mli` decides the public API); `--audit` counts HIGHs from every
+detected language.
 
 Domain vocabulary is **config-driven, never hardcoded**. With no config only
 generic, language-level signals are reported. To specialise, add a `[profile]`
@@ -391,6 +406,14 @@ re-exports), **L2** the class system (`self`/`cls`/`super()`, inherited
 methods, `X()` → `__init__`, typed instances), **L3** name-based guesses for
 `obj.m()` with an unknown type (opt-in, `--guess`). Standard library only.
 
+OCaml sources join the same graph (via the tree-sitter grammar): a module per
+`.ml`, its nested modules, and every function `let` including local helpers
+(`Uri.Path.remove_dot_segments.loop`). Calls resolve lexically through
+parameters, local helpers, `open` / `M.( … )` / `let open M in`, `include`,
+value aliases (`let f = M.g`), module aliases (`module T = Other_file`) and
+dune's `Lib.Module` wrapping; everything else counts as external. All OCaml
+edges are L1. Calls through functors or first-class modules are not resolved.
+
 ```powershell
 audit-test callgraph                              # summary: nodes, edges by level, unresolved calls
 audit-test callgraph --callers Engine.step        # who calls it (depth 3; --depth N)
@@ -404,7 +427,9 @@ audit-test callgraph --json                       # node-link JSON (nodes carry 
 ```
 
 `--from-traceback` reads a Python traceback or pytest's own failure report
-(saved output of a failing `pytest` run works as-is). Localization walks both
+(saved output of a failing `pytest` run works as-is), or an OCaml backtrace
+(`Raised at … in file "x.ml", line N` / `Called from …`; run with
+`OCAMLRUNPARAM=b`). Localization walks both
 ways from every frame — up to callers, down to callees — and flags the
 functions whose return values flowed into the crashing line (`feeds-crash`):
 the usual culprit has already returned, so it is not on the stack. Candidates
@@ -455,6 +480,9 @@ audit-test bottle app.py              # + scalene profile of a script
 audit-test bottle -p <dir>            # another project
 audit-test bottle --json out.json     # machine-readable findings
 ```
+
+OCaml projects get the same static scan from the OCaml AST pass: BOTTLE2 is a
+blocking call inside an Lwt/Eio function, BOTTLE1 a sequential `Lwt_list.*_s`.
 
 The runtime profile needs `pip install scalene` and reports the top-15 lines
 by CPU % / peak memory. Exit code is 1 when any BOTTLE2 (HIGH) finding exists.
@@ -567,8 +595,10 @@ checked. `_build/` and `_opam/` are never scanned. OCaml rules run on
 comment-masked source (nested `(* *)`). The AST pass adds raising lookups with
 no enclosing handler (`Hashtbl.find`, `int_of_string`, … — skipped where
 `Base`/`Core` shadow them), silent catch-all handlers in any case position,
-`==` against a literal, and god functions. Blocking `Unix.sleep` /
-`Thread.delay` is flagged only in files that use Lwt or Eio. Dependencies
+`==` against a literal, god functions, blocking calls (`Unix.sleep`,
+`Unix.read`, `In_channel.input_all`, `Sys.command`, …) inside a function that is
+Lwt/Eio code (HIGH), and sequential `Lwt_list.*_s` (MEDIUM) — the last two are
+also what `bottle` reports as BOTTLE2 / BOTTLE1 for OCaml. Dependencies
 pinned in `*.opam.locked` / `dune.lock/` are checked against the OSV database
 (OCaml's OSEC advisories) by the `opam-osv` step — the OCaml counterpart of
 pip-audit; SKIP without a lockfile or network (`AUDIT_NO_NETWORK=1` disables).
@@ -580,7 +610,7 @@ Restrict detection with `[audit] languages = ["python", "go"]` in
 
 The deep audits go multi-language in two tiers. Python keeps its full
 55-rule `ast` engine; every other language gets a **dependency-free, portable
-rule set** (76 phd + 32 runtime regex rules) driven by a per-language
+rule set** (92 phd + 34 runtime regex rules across 20 languages) driven by a per-language
 `LangSpec` (file extensions, how a definition looks, which rules apply).
 Detection is by extension in a single tree walk, so a language needs **no
 toolchain** — pure-Kotlin or pure-Elixir repos are scanned out of the box.
@@ -747,7 +777,7 @@ Grep the codebase for the current list, or see [ROADMAP.md](ROADMAP.md#needs-fix
 | Zig | `zig fmt` |
 | Lua | `luacheck` |
 | Haskell | `hlint` |
-| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network) |
+| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network), `ocaml-coverage` functions never run under `dune test` (bisect_ppx; OCaml's Q5), opt-in `ocaml-mutation` (`audit-test ocaml-mutation`; surviving mutants as INFO, OCaml's Q8) |
 
 Plus **MegaLinter** as an opt-in umbrella scan (`audit-test megalinter`) —
 thorough but slow, so it never runs by default.

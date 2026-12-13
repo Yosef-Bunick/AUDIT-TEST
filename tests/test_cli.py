@@ -240,3 +240,36 @@ def test_find_target_root_file_not_dir_exits_2(tmp_path, capsys):
 
 def test_find_target_root_resolves_valid_dir(tmp_path):
     assert find_target_root(str(tmp_path)) == tmp_path.resolve()
+
+
+# ── gate: bare words + severity reach the gate (both were silently dropped) ──
+
+
+def test_gate_bare_words_map_to_flags():
+    assert cli._gate_argv(["fast", "medium", "-p", "fast"]) == [
+        "--fast",
+        "--medium",
+        "-p",
+        "fast",  # a path value is never rewritten
+    ]
+
+
+@pytest.mark.parametrize(
+    "flags, expected", [([], "HIGH"), (["--medium"], "MEDIUM"), (["--info"], None)]
+)
+def test_gate_severity_is_passed_through(monkeypatch, tmp_path, flags, expected):
+    seen = {}
+    monkeypatch.setattr(cli, "gate_main", lambda root, **kw: seen.update(kw) or 0)
+    args = cli.build_gate_parser().parse_args(["-p", str(tmp_path), *flags])
+    assert cli.run_gate_cmd(args) == 0
+    assert seen["severity"] == expected
+
+
+def test_skip_never_enables_opt_in_modules():
+    args = cli.build_audit_parser().parse_args(["--skip", "quality"])
+    mods = cli._resolve_modules(args)
+    assert "megalinter" not in mods and "ocaml-mutation" not in mods
+    assert "wiring" in mods
+    assert cli._resolve_modules(
+        cli.build_audit_parser().parse_args(["--ocaml-mutation"])
+    ) == {"ocaml-mutation"}
