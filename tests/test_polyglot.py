@@ -1734,3 +1734,23 @@ def test_collect_dead_symbols_covers_portable_languages(tmp_path):
         "ocaml"
     }
     assert all({"name", "file", "line", "kind"} <= d.keys() for d in dead)
+
+
+def test_readme_rule_count_matches_specs():
+    """The README's portable-rule count is derived, so it must not drift."""
+    import re
+    from pathlib import Path
+
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(
+        encoding="utf-8"
+    )
+    m = re.search(
+        r"\((\d+) phd \+ (\d+) runtime regex rules across (\d+) languages\)", readme
+    )
+    assert m, "README rule-count sentence missing"
+    specs = polyglot._ALL_SPECS
+    assert tuple(map(int, m.groups())) == (
+        sum(len(s.phd_rules) for s in specs),
+        sum(len(s.runtime_rules) for s in specs),
+        len(specs),
+    )

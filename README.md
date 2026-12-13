@@ -610,7 +610,7 @@ Restrict detection with `[audit] languages = ["python", "go"]` in
 
 The deep audits go multi-language in two tiers. Python keeps its full
 55-rule `ast` engine; every other language gets a **dependency-free, portable
-rule set** (76 phd + 32 runtime regex rules) driven by a per-language
+rule set** (92 phd + 34 runtime regex rules across 20 languages) driven by a per-language
 `LangSpec` (file extensions, how a definition looks, which rules apply).
 Detection is by extension in a single tree walk, so a language needs **no
 toolchain** — pure-Kotlin or pure-Elixir repos are scanned out of the box.
