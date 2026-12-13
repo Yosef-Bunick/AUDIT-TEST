@@ -195,6 +195,7 @@ All forms work — bare words, `-short`, or `--long`:
 | `cppcheck` | | `--cppcheck` | cppcheck (C++) |
 | `htmlhint` | | `--htmlhint` | HTMLHint (HTML) |
 | `stylelint` | | `--stylelint` | Stylelint (CSS/SCSS) |
+| `ocaml-mutation` | | `--ocaml-mutation` | OCaml mutation testing via `dune test` (opt-in, slow) |
 
 The newer per-language linters — **PHPStan, RuboCop, SwiftLint, detekt,
 dart analyze, Scalafix, Credo, zig fmt, Luacheck, HLint, ocamlformat** — have no dedicated
