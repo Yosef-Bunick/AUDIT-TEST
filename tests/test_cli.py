@@ -268,8 +268,8 @@ def test_gate_severity_is_passed_through(monkeypatch, tmp_path, flags, expected)
 def test_skip_never_enables_opt_in_modules():
     args = cli.build_audit_parser().parse_args(["--skip", "quality"])
     mods = cli._resolve_modules(args)
-    assert "megalinter" not in mods and "ocaml-mutation" not in mods
+    assert "megalinter" not in mods
     assert "wiring" in mods
     assert cli._resolve_modules(
-        cli.build_audit_parser().parse_args(["--ocaml-mutation"])
-    ) == {"ocaml-mutation"}
+        cli.build_audit_parser().parse_args(["--megalinter"])
+    ) == {"megalinter"}

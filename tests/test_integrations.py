@@ -9,7 +9,6 @@ boundary (its --config auto path needs the network); bandit runs for real
 against a fixture since it is fast and local.
 """
 
-import json
 import subprocess
 import sys
 from pathlib import Path
@@ -27,7 +26,6 @@ from audit_code.integrations import (
     golangci_lint,
     htmlhint,
     ocaml_coverage,
-    ocaml_mutation,
     ocamlformat,
     opam_deps,
     opam_osv,
@@ -411,82 +409,3 @@ def test_opam_deps_dev_only_gaps_do_not_fail_and_no_opam_skips(tmp_path):
     r = opam_deps.run(tmp_path)
     assert r.status == AuditStatus.PASS
     assert [f.severity for f in r.findings] == [Severity.INFO]
-
-
-def _mutaml_project(tmp_path):
-    (tmp_path / "dune-project").write_text("(lang dune 3.0)\n", encoding="utf-8")
-    (tmp_path / "lib").mkdir()
-    (tmp_path / "lib" / "dune").write_text(
-        "(library (name l)\n (instrumentation\n  (backend mutaml)))\n", encoding="utf-8"
-    )
-    (tmp_path / "test").mkdir()
-    (tmp_path / "test" / "dune").write_text(
-        "(tests (names t1 t2) (libraries l))\n", encoding="utf-8"
-    )
-
-
-def test_ocaml_mutation_runs_mutaml_and_reports_survivors(tmp_path, monkeypatch):
-    from audit_code.adapters.ocaml import mutaml
-
-    _mutaml_project(tmp_path)
-    monkeypatch.setattr(mutaml.shutil, "which", lambda n: n)
-    calls = []
-
-    def fake_run(cmd, cwd):
-        calls.append(cmd)
-        if cmd[0] == "mutaml-runner":
-            loc = {"loc_start": {"pos_fname": "lib\\l.ml", "pos_lnum": 3}}
-            (tmp_path / "mutaml-report.json").write_text(
-                json.dumps(
-                    [
-                        {
-                            "status": 0,
-                            "mutant": {"number": 0, "repl": "x >= 0", "loc": loc},
-                        },
-                        {
-                            "status": 1,
-                            "mutant": {"number": 1, "repl": None, "loc": loc},
-                        },
-                        {
-                            "status": 124,
-                            "mutant": {"number": 2, "repl": "1", "loc": loc},
-                        },
-                    ]
-                ),
-                encoding="utf-8",
-            )
-        return 0, ""
-
-    monkeypatch.setattr(ocaml_mutation, "_run", fake_run)
-    r = ocaml_mutation.run(tmp_path)
-    assert calls == [
-        ["dune", "build", "--root", ".", "--instrument-with", "mutaml", "test"],
-        ["mutaml-runner", "_build/default/test/t1.exe && _build/default/test/t2.exe"],
-    ]
-    assert r.status == AuditStatus.PASS
-    assert r.stdout == "Mutaml   killed: 2   survived: 1"
-    assert [(f.file, f.line, f.severity) for f in r.findings] == [
-        ("lib/l.ml", 3, Severity.INFO)
-    ]
-    assert "x >= 0" in r.findings[0].message
-
-
-def test_ocaml_mutation_skips_without_mutaml(tmp_path, monkeypatch):
-    from audit_code.adapters.ocaml import mutaml
-
-    _mutaml_project(tmp_path)
-    monkeypatch.setattr(
-        mutaml.shutil, "which", lambda n: None if n == "mutaml-runner" else n
-    )
-    r = ocaml_mutation.run(tmp_path)
-    assert r.status == AuditStatus.SKIP and r.tool_missing and "Mutaml" in r.stdout
-    monkeypatch.setattr(mutaml.shutil, "which", lambda n: n)
-    (tmp_path / "lib" / "dune").write_text("(library (name l))\n", encoding="utf-8")
-    r = ocaml_mutation.run(tmp_path)
-    assert r.status == AuditStatus.SKIP and "backend mutaml" in r.stdout
-    monkeypatch.setattr(ocaml_mutation, "_run", lambda cmd, cwd: (2, ""))
-    (tmp_path / "lib" / "dune").write_text(
-        "(library (name l) (instrumentation (backend mutaml)))\n", encoding="utf-8"
-    )
-    r = ocaml_mutation.run(tmp_path)
-    assert r.status == AuditStatus.SKIP and "build failed" in r.stdout

@@ -71,11 +71,10 @@ ALL_MODULES = {
     "htmlhint",
     "stylelint",
     "megalinter",
-    "ocaml-mutation",
 }
 # Slow, opt-in modules: they run only when named, never via --skip's
 # "everything except" set.
-_OPT_IN_MODULES = {"megalinter", "ocaml-mutation"}
+_OPT_IN_MODULES = {"megalinter"}
 
 
 def _is_gate_mode() -> bool:
@@ -228,11 +227,6 @@ def build_audit_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stylelint", action="store_true", help="Run stylelint")
     parser.add_argument(
         "--megalinter", action="store_true", help="Run MegaLinter (opt-in, slow)"
-    )
-    parser.add_argument(
-        "--ocaml-mutation",
-        action="store_true",
-        help="OCaml mutation testing via dune test (opt-in, slow)",
     )
     parser.add_argument("--deps", action="store_true", help="Run dependency scanner")
     parser.add_argument(
@@ -1641,7 +1635,6 @@ def _expand_bare_words() -> None:
         "req": "--req",
         "stylelint": "--stylelint",
         "megalinter": "--megalinter",
-        "ocaml-mutation": "--ocaml-mutation",
         # module shortcuts
         "q": "--quality",
         "w": "--wiring",

@@ -461,11 +461,23 @@ def _run_g2_g3(shadow, changed, verdicts):  # audit: ok (gate orchestrator)
 # The same ladder where a toolchain-free equivalent exists: G0 via the
 # tree-sitter grammar, G1 via the portable OCaml rules (wiring/phd/runtime,
 # incl. the AST pass) at HEAD vs with-changes, G2 via `dune test`, G3 via
-# bisect_ppx coverage and G4 via Mutaml, each when the project opts in with
-# the matching (instrumentation (backend …)). Whatever cannot run is reported
-# as NOT proven — never counted as a pass.
+# bisect_ppx coverage when the project opts in with
+# (instrumentation (backend bisect_ppx)). There is no OCaml G4 (mutation).
+# Whatever cannot run is reported as NOT proven — never counted as a pass.
 
 _ML_EXT = (".ml", ".mli")
+
+
+def _is_ml_source(rel: str) -> bool:
+    """An OCaml source file — not a copy in dune's _build/ or a local _opam/
+    switch, which show up as untracked when a project does not ignore them."""
+    from audit_code.config import ADAPTER_EXCLUDE_DIRS
+
+    return rel.endswith(_ML_EXT) and not any(
+        part in ADAPTER_EXCLUDE_DIRS for part in Path(rel).parts
+    )
+
+
 _SEV_ORDER = {"HIGH": 3, "MEDIUM": 2, "INFO": 1}
 
 
@@ -538,39 +550,10 @@ def _ocaml_g3(shadow: Path, ml_src: dict, cov: dict) -> tuple[bool, str]:
     return False, " | ".join(parts[:5])
 
 
-def _ocaml_g4(results: list, ml_src: dict, kill_pct: int):
-    """Judge Mutaml's results on the changed lines: (ok, detail, survivors).
-
-    *results*: ``(file, line, replacement, killed)`` per mutant, from
-    ``adapters.ocaml.mutaml``. Mutants outside the changed lines are ignored;
-    none on them is neutral (ok=None), as for Python's G4."""
-    mine = [
-        r
-        for r in results
-        if r[0] in ml_src and (ml_src[r[0]] is None or r[1] in ml_src[r[0]])
-    ]
-    if not mine:
-        return (
-            None,
-            f"Mutaml placed none of its {len(results)} mutants on changed lines",
-            [],
-        )
-    killed = sum(1 for r in mine if r[3])
-    rate = 100.0 * killed / len(mine)
-    survivors = [
-        f"{f}:{ln} [{repl}] mutant SURVIVED" for f, ln, repl, k in mine if not k
-    ]
-    return (
-        rate >= kill_pct,
-        f"{killed}/{len(mine)} mutants killed ({rate:.0f}%, Mutaml)",
-        survivors,
-    )
-
-
 def _run_ocaml_gates(
     shadow: Path, changed: dict, args, severity: str | None
 ) -> tuple[dict, list[str]]:
-    """G1 static regression, G2 `dune test`, G3 coverage, G4 mutation — OCaml.
+    """G1 static regression, G2 `dune test`, G3 coverage — OCaml.
 
     Returns (verdicts, unproven): what could not be checked at all, which the
     final verdict must name instead of implying it was proven."""
@@ -614,7 +597,7 @@ def _run_ocaml_gates(
     ml_src = {
         rel: lines
         for rel, lines in changed.items()
-        if rel.endswith(".ml") and not is_test_file(rel)
+        if rel.endswith(".ml") and _is_ml_source(rel) and not is_test_file(rel)
     }
     if not ml_src:
         return verdicts, unproven
@@ -627,22 +610,8 @@ def _run_ocaml_gates(
         unproven.append(f"G3 execution proof ({why})")
     else:
         verdicts["G3 ocaml-execution"] = _ocaml_g3(shadow, ml_src, cov)
-    if args.fast:
-        verdicts["G4 ocaml-mutation"] = (True, "skipped (--fast)")
-    else:
-        print("G4: Mutaml mutation testing of the changed OCaml lines ...")
-        from audit_code.adapters.ocaml import mutaml
-
-        results, why = mutaml.run(
-            shadow, lambda cmd, cwd: _run(cmd, cwd, timeout=SUITE_TIMEOUT)
-        )
-        if results is None:
-            unproven.append(f"G4 mutation testing ({why})")
-        else:
-            ok, detail, survivors = _ocaml_g4(results, ml_src, args.kill)
-            verdicts["G4 ocaml-mutation"] = (ok is not False, detail)
-            for line in survivors[:8]:
-                print(f"    survivor: {line}")
+    if not args.fast:
+        unproven.append("G4 mutation testing (not available for OCaml)")
     return verdicts, unproven
 
 
@@ -736,7 +705,7 @@ def main():  # audit: ok (CLI entry point)
 
     changed, deleted = _changed_files()
     py_changed = [p for p in changed if p.endswith(".py")]
-    ml_changed = [p for p in changed if p.endswith(_ML_EXT)]
+    ml_changed = [p for p in changed if _is_ml_source(p)]
     if not py_changed and not ml_changed and not deleted:
         print(
             "GATE: nothing to judge - working tree has no .py/.ml/.mli changes vs HEAD"
