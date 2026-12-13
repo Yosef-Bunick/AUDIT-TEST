@@ -115,3 +115,64 @@ def test_g4_mutation_neutral_when_no_sites(tmp_path):
     (shadow / "m.py").write_text("def label():\n    return 'hello'\n", encoding="utf-8")
     res = gate.g4_mutation(shadow, {"m.py": {2}}, [("m.py", "label", 1, 2, 2)], 60)
     assert res[0] is None  # nothing to prove → neutral, not a failure
+
+
+# ── OCaml ladder: G0 tree-sitter syntax, G1 portable rules, G2 dune test ──
+
+
+def test_ocaml_syntax_gate(tmp_path, monkeypatch):
+    monkeypatch.setattr(gate, "ROOT", tmp_path)
+    (tmp_path / "ok.ml").write_text("let x = 1\n", encoding="utf-8")
+    (tmp_path / "bad.ml").write_text("let x = (1 +\n", encoding="utf-8")
+    (tmp_path / "t.cppo.ml").write_text(
+        "#ifdef X\nlet y = 2\n#endif\n", encoding="utf-8"
+    )
+    assert gate._ocaml_syntax(["ok.ml", "t.cppo.ml"])[0] is True
+    ok, detail = gate._ocaml_syntax(["ok.ml", "bad.ml"])
+    assert ok is False and detail.startswith("bad.ml:1")
+
+
+def test_ocaml_static_counts_respect_severity(tmp_path):
+    (tmp_path / "a.ml").write_text(
+        "let f x = Obj.magic x\nlet g l = List.hd l\n", encoding="utf-8"
+    )
+    high = gate._ocaml_static(tmp_path, "HIGH")
+    medium = gate._ocaml_static(tmp_path, "MEDIUM")
+    assert high["ocaml-phd"] == 1  # Obj.magic only
+    assert medium["ocaml-phd"] >= 2  # + List.hd
+
+
+def test_dune_test_is_fail_closed(tmp_path, monkeypatch):
+    assert gate._dune_test(tmp_path)[0] is False  # no dune-project
+    (tmp_path / "dune-project").write_text("(lang dune 3.0)\n", encoding="utf-8")
+    monkeypatch.setattr(gate.shutil, "which", lambda _n: None)
+    ok, detail = gate._dune_test(tmp_path)
+    assert ok is False and "not installed" in detail
+    monkeypatch.setattr(gate.shutil, "which", lambda _n: "dune")
+    seen = []
+
+    def fake_run(cmd, cwd, timeout=300, env=None):
+        seen.append(cmd)
+        return (0 if len(seen) == 1 else 1), ""
+
+    monkeypatch.setattr(gate, "_run", fake_run)
+    assert gate._dune_test(tmp_path) == (True, "dune test passed")
+    assert seen[0][:2] == ["dune", "test"]
+    assert gate._dune_test(tmp_path)[0] is False
+
+
+def test_ocaml_gates_flag_new_high(tmp_path, monkeypatch):
+    shadow, head = tmp_path / "shadow", tmp_path / "head_ml"
+    for d, body in ((shadow, "let f x = Obj.magic x\n"), (head, "let f x = x\n")):
+        d.mkdir()
+        (d / "a.ml").write_text(body, encoding="utf-8")
+    monkeypatch.setattr(gate, "_run", lambda *a, **k: (0, ""))  # git worktree no-op
+    monkeypatch.setattr(gate.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(gate, "_dune_test", lambda s: (True, "dune test passed"))
+
+    class Args:
+        no_static = False
+
+    v = gate._run_ocaml_gates(shadow, Args, "HIGH")
+    assert v["G1 ocaml-static"] == (False, "ocaml-phd: 0->1")
+    assert v["G2 dune-test"][0] is True

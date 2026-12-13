@@ -401,3 +401,18 @@ def test_dune_parse_real_output_with_wrapped_messages():
     assert cfg[2].endswith("(lang dune 3.21).")
     assert warn[:2] == ("main.ml", 1) and warn[3] is True
     assert warn[2].endswith("not matched: 1") and "required by" not in warn[2]
+
+
+def test_ocaml_without_dune_still_catches_syntax_errors(tmp_path, monkeypatch):
+    # No toolchain: a parse error is still a real FAIL, a clean parse stays SKIP.
+    import audit_code.adapters.ocaml.adapter as ml
+
+    monkeypatch.setattr(ml, "which", lambda _n: None)
+    good, bad = tmp_path / "a.ml", tmp_path / "b.ml"
+    good.write_text("let ok = 1\n", encoding="utf-8")
+    bad.write_text("let broken = (1 +\n", encoding="utf-8")
+    r = OCamlAdapter.check_files(tmp_path, [good, bad])
+    assert r.status == AuditStatus.FAIL
+    assert [(f.file, f.line) for f in r.findings] == [("b.ml", 1)]
+    r = OCamlAdapter.check_files(tmp_path, [good])
+    assert r.status == AuditStatus.SKIP and r.tool_missing

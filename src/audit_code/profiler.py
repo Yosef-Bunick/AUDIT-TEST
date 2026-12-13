@@ -130,7 +130,9 @@ def profile_config_from(config: dict | None) -> ProfileConfig:
 
 
 def iter_source_files(root: Path) -> list[Path]:
-    """Every auditable ``*.py`` under *root*, honouring the skip rules."""
+    """Every auditable ``*.py`` under *root*, honouring the skip rules.
+
+    (OCaml sources are profiled separately — see ``_profile_ocaml``.)"""
     return [
         p
         for p in root.rglob("*.py")
@@ -340,7 +342,49 @@ def profile_project(
         acc.add_capability_hits(text.lower())
         _scan_markers(acc, text)
 
+    _profile_ocaml(acc, root, enc)
     return _build_report(acc)
+
+
+def _profile_ocaml(acc: _Accumulator, root: Path, enc: str) -> None:
+    """Fold every OCaml ``.ml`` into *acc* via the tree-sitter walk, so
+    ``profile`` / ``compare`` size OCaml projects like Python ones."""
+    from audit_code import polyglot
+
+    files = [p for p in polyglot.detect(root).get("ocaml", []) if p.suffix == ".ml"]
+    if not files:
+        return
+    try:
+        from audit_code.adapters.ocaml.profile import profile_file
+    except ModuleNotFoundError:  # grammar missing: count, don't guess
+        acc.files_skipped += len(files)
+        return
+    for path in files:
+        text = _read_source(path, enc)
+        if text is None:
+            acc.files_skipped += 1
+            continue
+        mli_path = path.with_suffix(".mli")
+        mli = _read_source(mli_path, enc) if mli_path.exists() else None
+        try:
+            rel_path = str(path.relative_to(root))
+        except ValueError:
+            rel_path = path.name
+        r = profile_file(text.encode("utf-8"), rel_path, mli, acc.cfg.heavy_libs)
+        acc.files_scanned += 1
+        acc.loc += len(text.splitlines())
+        acc.parse_seconds += r["parse_seconds"]
+        acc.total_functions += r["functions"]
+        acc.loops += r["loops"]
+        acc.compute_ops += r["compute_ops"]
+        acc.imports |= r["imports"]
+        acc.public_functions.extend(r["public"])
+        for fn in r["public"]:
+            acc.classify_stage(fn["name"])
+        for name, fns in r["modules"].items():
+            acc.classes[name] = fns
+        acc.add_capability_hits(text.lower())
+        _scan_markers(acc, text)
 
 
 def _normalize_skip(skip) -> set[str]:
@@ -358,15 +402,22 @@ def audit_high_counts(project: Path | str) -> dict:
     Imported lazily so the fast, pure-AST profiling path never pays the cost of
     (or depends on) the subprocess-driven audit modules unless asked.
     """
-    from audit_code import phd, wiring
+    from audit_code import phd, polyglot, wiring
 
     project = Path(project)
     w = wiring.run(project)
     p = phd.run(project)
+    # Python's ast audits plus the portable wiring/phd for every other
+    # detected language (OCaml, Go, Rust, ...), so non-Python projects rank too.
+    poly_wiring = poly_phd = 0
+    for lang, files in polyglot.detect(project).items():
+        poly_wiring += polyglot.run("wiring", project, lang, files).high
+        poly_phd += polyglot.run("phd", project, lang, files).high
+    wiring_high, phd_high = w.high + poly_wiring, p.high + poly_phd
     return {
-        "wiring_high": w.high,
-        "phd_high": p.high,
-        "total_high": w.high + p.high,
+        "wiring_high": wiring_high,
+        "phd_high": phd_high,
+        "total_high": wiring_high + phd_high,
         "wiring_status": w.status.value,
         "phd_status": p.status.value,
     }
