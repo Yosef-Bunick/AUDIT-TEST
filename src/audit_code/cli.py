@@ -813,6 +813,13 @@ def _is_callgraph_mode() -> bool:
     return False
 
 
+def _is_prune_mode() -> bool:
+    for a in sys.argv[1:]:
+        if not a.startswith("-"):
+            return a == "prune"
+    return False
+
+
 def _is_deadcode_mode() -> bool:
     for a in sys.argv[1:]:
         if not a.startswith("-"):
@@ -1259,6 +1266,15 @@ def _handle_callgraph() -> None:  # audit: ok (CLI entry point)
     exit_fast(callgraph_main(sys.argv[idx + 1 :]))
 
 
+def _handle_prune() -> None:  # audit: ok (CLI entry point)
+    """`prune --goal GLOB -- <command>` — what this run needs for these outputs."""
+    from audit_code.callgraph import exit_fast
+    from audit_code.prune import main as prune_main
+
+    idx = sys.argv.index("prune")
+    exit_fast(prune_main(sys.argv[idx + 1 :]))
+
+
 # ── bottleneck command ───────────────────────────────────────────────────────
 
 
@@ -1587,6 +1603,8 @@ def main():
         _handle_graph()
     elif _is_callgraph_mode():
         _handle_callgraph()
+    elif _is_prune_mode():
+        _handle_prune()
     elif _is_bottleneck_mode():
         _handle_bottleneck()
     elif _is_fix_mode():
