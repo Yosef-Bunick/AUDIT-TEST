@@ -34,6 +34,8 @@ EXCLUDE_DIRS = {
 # dir must still be scanned there).
 ADAPTER_EXCLUDE_DIRS = EXCLUDE_DIRS | {
     "target",  # rust / maven
+    "_build",  # ocaml dune (mirrors every source file)
+    "_opam",  # ocaml local switch (installed library sources)
     "vendor",  # go
     "bin",  # dotnet
     "obj",  # dotnet

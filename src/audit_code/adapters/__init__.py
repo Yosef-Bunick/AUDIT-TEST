@@ -13,6 +13,7 @@ from audit_code.adapters.java.adapter import JavaAdapter
 from audit_code.adapters.javascript.adapter import JavaScriptAdapter
 from audit_code.adapters.kotlin.adapter import KotlinAdapter
 from audit_code.adapters.lua.adapter import LuaAdapter
+from audit_code.adapters.ocaml.adapter import OCamlAdapter
 from audit_code.adapters.php.adapter import PhpAdapter
 from audit_code.adapters.python.adapter import PythonAdapter
 from audit_code.adapters.ruby.adapter import RubyAdapter
@@ -42,6 +43,7 @@ ALL = [
     ZigAdapter,
     LuaAdapter,
     HaskellAdapter,
+    OCamlAdapter,
 ]
 
 

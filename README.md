@@ -546,6 +546,7 @@ pass:
 | Zig | `*.zig` | `zig ast-check` | `zig test` | ✓ |
 | Lua | `*.lua` | `luac -p` | — | ✓ |
 | Haskell | `*.hs`, `*.lhs` | `stack`/`cabal` dry-run, else `ghc -fno-code` | `stack test` / `cabal test` | phd/runtime¹ |
+| OCaml | `dune-project`, `*.ml`, `*.mli` | `dune build @check` (SKIP without `dune-project`) | `dune test` | ✓² |
 | HTML / CSS | `*.html`, `*.css`, `*.scss` | tag-balance / brace-balance (structural, stdlib) | — | — |
 | SQL | `*.sql` | `sqlfluff parse` (ANSI; SKIP if not installed) | — | phd/runtime¹ |
 
@@ -554,6 +555,11 @@ portable rules for every language, plus a **deep tree-sitter AST pass** for
 JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP and C/C++. C/C++, Haskell and
 SQL get phd + runtime but not wiring (linkage/exports make dead-symbol
 detection unreliable there).
+
+² OCaml wiring reads exports from the `.mli`: only top-level values an
+interface hides can be flagged dead; an `.ml` with no `.mli` (or whose `.mli`
+uses `include` / `module type of`) is treated as all-public. `_build/` and
+`_opam/` are never scanned. OCaml rules run on comment-masked source (nested `(* *)`).
 
 Restrict detection with `[audit] languages = ["python", "go"]` in
 `audit-code.toml` (empty list = auto-detect all).
@@ -574,12 +580,12 @@ empty catch blocks found by node type (not brace-guessing), unsafe casts,
 ship with the package; if one is missing at runtime, that language's AST pass
 reports an explicit `SKIP` note — never a silent downgrade.
 
-**20 languages** carry rules today:
+**21 languages** carry rules today:
 
 | Tier | Languages |
 |---|---|
 | Deep AST (tree-sitter) + portable rules | JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++ |
-| Portable rules (wiring/phd/runtime) | Ruby, Dart, Scala, Elixir, Zig, Lua, Haskell, SQL, CSS/SCSS |
+| Portable rules (wiring/phd/runtime) | Ruby, Dart, Scala, Elixir, Zig, Lua, Haskell, OCaml, SQL, CSS/SCSS |
 
 What each portable audit looks for:
 
@@ -593,7 +599,8 @@ What each portable audit looks for:
   mutex-by-value, Rust `.unwrap()`/`panic!` and blocking I/O in async code,
   Java `String ==`, C# sync-over-async, Swift `try!`/`fatalError`/force-unwrapped
   optionals, Kotlin `!!`/`GlobalScope`, unsafe C (`gets`/`strcpy`, unchecked
-  `malloc`), PHP SQL string interpolation, Haskell `unsafePerformIO`, SQL
+  `malloc`), PHP SQL string interpolation, Haskell `unsafePerformIO`, OCaml `Obj.magic` /
+  `Marshal.from_*` / shell-invoking `Sys.command`, SQL
   `DELETE`/`UPDATE` without a `WHERE`.
 - **runtime** — debug leftovers (`console.log`, `System.out.println`,
   `var_dump`, `IO.inspect`), debt markers (TODO/FIXME/XXX/HACK), unbounded loops,

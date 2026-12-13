@@ -17,6 +17,7 @@ from audit_code.adapters.go.adapter import GoAdapter
 from audit_code.adapters.html.adapter import HtmlAdapter
 from audit_code.adapters.java.adapter import JavaAdapter
 from audit_code.adapters.javascript.adapter import JavaScriptAdapter
+from audit_code.adapters.ocaml.adapter import OCamlAdapter, parse_dune_errors
 from audit_code.adapters.python.adapter import PythonAdapter
 from audit_code.adapters.rust.adapter import RustAdapter
 from audit_code.adapters.sql.adapter import SqlAdapter
@@ -33,6 +34,7 @@ SAMPLES = [
     (CppAdapter, "main.cpp", "int main() { return 0; }\n"),
     (HtmlAdapter, "index.html", "<html><body><p>hi</p></body></html>\n"),
     (SqlAdapter, "schema.sql", "SELECT 1;\n"),
+    (OCamlAdapter, "main.ml", 'let () = print_endline "hi"\n'),
 ]
 
 
@@ -299,3 +301,81 @@ def test_base_methods_edge_signals():
         result  # noqa: F821, B018
     with pytest.raises(ValueError):
         raise ValueError("edge signal for T3")
+
+
+# ── OCaml (dune) ──
+
+
+def test_parse_dune_errors_attributes_location():
+    out = (
+        'File "bin/main.ml", line 3, characters 8-9:\n'
+        "3 | let x = y\n"
+        "            ^\n"
+        "Error: Unbound value y\n"
+        'File "lib/a.ml", line 1, characters 4-5:\n'
+        "Error (warning 32 [unused-value-declaration]): unused value z.\n"
+    )
+    assert parse_dune_errors(out) == [
+        ("bin/main.ml", 3, "Unbound value y", False),
+        ("lib/a.ml", 1, "unused value z.", True),
+    ]
+
+
+def test_ocaml_promoted_warning_is_medium_not_high(tmp_path, monkeypatch):
+    import sys as _sys
+
+    mod = _sys.modules[OCamlAdapter.__module__]
+    (tmp_path / "dune-project").write_text("(lang dune 3.0)\n", encoding="utf-8")
+    (tmp_path / "a.ml").write_text("let z = 1\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "which", lambda name: "dune")
+    monkeypatch.setattr(
+        mod,
+        "run_tool",
+        lambda cmd, cwd, timeout=0: (
+            1,
+            "",
+            'File "a.ml", line 1, characters 4-5:\n'
+            "Error (warning 32 [unused-value-declaration]): unused value z.\n",
+        ),
+    )
+    result = OCamlAdapter.syntax_check(tmp_path)
+    assert result.status == AuditStatus.WARN
+
+
+def test_ocaml_build_dirs_not_detected(tmp_path):
+    for d in ("_build/default", "_opam/lib/pkg"):
+        (tmp_path / d).mkdir(parents=True)
+        (tmp_path / d / "x.ml").write_text("let x = 1\n", encoding="utf-8")
+    assert not OCamlAdapter.detect(tmp_path)
+
+
+def test_ocaml_without_dune_project_is_skip(tmp_path, monkeypatch):
+    import sys as _sys
+
+    (tmp_path / "a.ml").write_text("let x = 1\n", encoding="utf-8")
+    monkeypatch.setattr(
+        _sys.modules[OCamlAdapter.__module__], "which", lambda name: "dune"
+    )
+    result = OCamlAdapter.syntax_check(tmp_path)
+    assert result.status == AuditStatus.SKIP and "dune-project" in result.stdout
+
+
+def test_ocaml_dune_failure_fails_closed(tmp_path, monkeypatch):
+    import sys as _sys
+
+    mod = _sys.modules[OCamlAdapter.__module__]
+    (tmp_path / "dune-project").write_text("(lang dune 3.0)\n", encoding="utf-8")
+    (tmp_path / "a.ml").write_text("let x = y\n", encoding="utf-8")
+    monkeypatch.setattr(mod, "which", lambda name: "dune")
+    monkeypatch.setattr(
+        mod,
+        "run_tool",
+        lambda cmd, cwd, timeout=0: (
+            1,
+            "",
+            'File "a.ml", line 1, characters 8-9:\nError: Unbound value y\n',
+        ),
+    )
+    result = OCamlAdapter.syntax_check(tmp_path)
+    assert result.status == AuditStatus.FAIL
+    assert result.findings[0].file == "a.ml" and result.findings[0].line == 1
