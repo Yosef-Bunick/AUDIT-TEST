@@ -166,3 +166,28 @@ def test_rule_types_build_from_strings():
     d = types.defp(r"def (?P<name>\w+)", public=r"^pub")
     assert d.regex.match("def go").group("name") == "go"
     assert types.defp(r"x").public is None
+
+
+def test_language_tools_reach_integrations_and_runner():
+    from audit_code.integrations import INTEGRATIONS
+    from audit_code.runner import LANGUAGE_LINTERS
+
+    for lang in LANGUAGES:
+        for tool in lang.tools:
+            assert INTEGRATIONS[tool.name] is tool.module, tool.name
+        if lang.tools:
+            assert LANGUAGE_LINTERS[lang.name] == [
+                (t.name, t.label) for t in lang.tools
+            ]
+
+
+def test_language_tools_live_in_their_language_folder():
+    names = []
+    for lang in LANGUAGES:
+        for tool in lang.tools:
+            assert tool.module.__name__.startswith(
+                f"audit_code.adapters.{lang.name}.tools."
+            ), tool.module.__name__
+            assert hasattr(tool.module, "run"), tool.name
+            names.append(tool.name)
+    assert len(names) == len(set(names)), "a tool name is registered twice"

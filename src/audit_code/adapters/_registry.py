@@ -37,6 +37,7 @@ from audit_code.adapters.lua.spec import SPEC as LUA_SPEC
 from audit_code.adapters.ocaml.adapter import OCamlAdapter
 from audit_code.adapters.ocaml.spec import SPEC as OCAML_SPEC
 from audit_code.adapters.ocaml.spec import load_ast_check as ocaml_ast
+from audit_code.adapters.ocaml.tools import TOOLS as OCAML_TOOLS
 from audit_code.adapters.php.adapter import PhpAdapter
 from audit_code.adapters.php.spec import SPEC as PHP_SPEC
 from audit_code.adapters.php.spec import load_ast_check as php_ast
@@ -83,7 +84,13 @@ LANGUAGES: tuple[Language, ...] = (
     Language("zig", ZigAdapter, spec=ZIG_SPEC),
     Language("lua", LuaAdapter, spec=LUA_SPEC),
     Language("haskell", HaskellAdapter, spec=HASKELL_SPEC),
-    Language("ocaml", OCamlAdapter, spec=OCAML_SPEC, load_ast=ocaml_ast),
+    Language(
+        "ocaml",
+        OCamlAdapter,
+        spec=OCAML_SPEC,
+        load_ast=ocaml_ast,
+        tools=OCAML_TOOLS,
+    ),
     # Spec only: scanned by the polyglot engine, no adapter of their own.
     Language("css", spec=CSS_SPEC),
     Language("yaml", spec=YAML_SPEC),

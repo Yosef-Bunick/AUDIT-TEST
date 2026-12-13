@@ -12,9 +12,23 @@ language does not support is ``None``.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from types import ModuleType
 
 from audit_code.adapters.base import LanguageAdapter
 from audit_code.engines.polyglot.types import LangSpec
+
+
+@dataclass(frozen=True)
+class Tool:
+    """An external tool run as an audit module when its language is detected.
+
+    ``name`` is the module name users select (``--skip``, ``[audit]``) and must
+    stay stable; ``module`` exposes ``run(target_root) -> AuditResult``.
+    """
+
+    name: str
+    label: str
+    module: ModuleType
 
 
 @dataclass(frozen=True)
@@ -23,7 +37,8 @@ class Language:
 
     ``spec`` feeds the polyglot engine; ``aliases`` are other names that select
     the same language (``typescript``); ``load_ast`` imports the language's
-    tree-sitter rule pack on demand and returns its ``run(root, files)``.
+    tree-sitter rule pack on demand and returns its ``run(root, files)``;
+    ``tools`` are the external tools run when the language is detected.
     """
 
     name: str
@@ -31,6 +46,7 @@ class Language:
     spec: LangSpec | None = None
     aliases: tuple[str, ...] = ()
     load_ast: Callable[[], Callable] | None = None
+    tools: tuple[Tool, ...] = ()
 
     def __post_init__(self) -> None:
         for kind, got in (

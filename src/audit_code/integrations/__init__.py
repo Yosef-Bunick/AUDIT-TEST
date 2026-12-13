@@ -1,5 +1,10 @@
-"""Integration dispatch — maps module names to integration run() functions."""
+"""Integration dispatch — maps module names to integration run() functions.
 
+Tools that belong to one language live in ``adapters/<lang>/tools/`` and
+come in through the language registry; this folder keeps the rest.
+"""
+
+from audit_code.adapters._registry import LANGUAGES
 from audit_code.integrations import (
     bandit,
     checkstyle,
@@ -17,10 +22,6 @@ from audit_code.integrations import (
     htmlhint,
     luacheck,
     megalinter,
-    ocaml_coverage,
-    ocamlformat,
-    opam_deps,
-    opam_osv,
     phpstan,
     pmd,
     prettier,
@@ -50,10 +51,6 @@ INTEGRATIONS = {
     "htmlhint": htmlhint,
     "luacheck": luacheck,
     "megalinter": megalinter,
-    "ocaml-coverage": ocaml_coverage,
-    "ocamlformat": ocamlformat,
-    "opam-deps": opam_deps,
-    "opam-osv": opam_osv,
     "phpstan": phpstan,
     "pmd": pmd,
     "prettier": prettier,
@@ -65,3 +62,6 @@ INTEGRATIONS = {
     "swiftlint": swiftlint,
     "zig-fmt": zig_fmt,
 }
+for _lang in LANGUAGES:
+    for _tool in _lang.tools:
+        INTEGRATIONS[_tool.name] = _tool.module

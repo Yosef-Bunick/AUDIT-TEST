@@ -13,6 +13,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+from audit_code.adapters.ocaml.tools import (
+    ocaml_coverage,
+    ocamlformat,
+    opam_deps,
+    opam_osv,
+)
 from audit_code.core import _tool_runner
 from audit_code.core.models import AuditStatus, Severity
 from audit_code.integrations import (
@@ -26,10 +32,6 @@ from audit_code.integrations import (
     go_vet,
     golangci_lint,
     htmlhint,
-    ocaml_coverage,
-    ocamlformat,
-    opam_deps,
-    opam_osv,
     pmd,
     prettier,
     rustfmt,

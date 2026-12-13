@@ -27,6 +27,7 @@ from audit_code import (
     wiring,
 )
 from audit_code.adapters import discover
+from audit_code.adapters._registry import LANGUAGES
 from audit_code.adapters.base import run_tool, which
 from audit_code.core.audit_shared import force_utf8_streams
 from audit_code.core.config import EXCLUDE_DIRS, FULL_SUITE_TIMEOUT
@@ -55,13 +56,11 @@ LANGUAGE_LINTERS: dict[str, list[tuple[str, str]]] = {
     "zig": [("zig-fmt", "zig fmt")],
     "lua": [("luacheck", "Luacheck")],
     "haskell": [("hlint", "HLint")],
-    "ocaml": [
-        ("ocamlformat", "ocamlformat (dune @fmt)"),
-        ("opam-osv", "opam dependency CVE scan (OSV)"),
-        ("opam-deps", "dune libraries missing from *.opam depends"),
-        ("ocaml-coverage", "OCaml functions never run (bisect_ppx)"),
-    ],
 }
+# Languages that declare their tools in the registry (adapters/<lang>/tools/).
+for _lang in LANGUAGES:
+    if _lang.tools:
+        LANGUAGE_LINTERS[_lang.name] = [(t.name, t.label) for t in _lang.tools]
 
 
 def run_suite(
