@@ -288,18 +288,6 @@ def run_suite(
 
     # 2.55 MegaLinter (multi-language meta-linter). Never auto-dispatched —
     #      Docker-based and slow — so it runs only when named explicitly.
-    # 2.56 OCaml mutation testing (Q8's counterpart): one `dune test` per
-    #      mutant, so opt-in only — runs when named, like MegaLinter.
-    if modules is not None and "ocaml-mutation" in modules:
-        _run_step(
-            results,
-            "ocaml-mutation",
-            "OCaml mutation testing (opt-in)",
-            lambda: _run_one_module(
-                target_root, "ocaml-mutation", mode, fix, severity, fast
-            ),
-        )
-
     if modules is not None and "megalinter" in modules:
         _run_step(
             results,

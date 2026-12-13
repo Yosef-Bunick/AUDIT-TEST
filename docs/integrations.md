@@ -82,16 +82,7 @@ installed. **opam-deps** checks that every library used in a dune `(libraries �
 or `(pps …)` field (mapped to its package: `lwt.unix` → `lwt`) is declared in a
 `*.opam` `depends`/`depopts` — MEDIUM in stanzas that ship (`public_name`,
 `package`, tests), INFO in dev-only ones; project-local and compiler libraries
-are exempt. **ocaml-mutation** is OCaml's Q8 and, like MegaLinter, opt-in only
-(`audit-test ocaml-mutation`): it runs [Mutaml](https://github.com/jmid/mutaml)
-— one build with `--instrument-with mutaml`, then `mutaml-runner` over every
-`(test)` executable — reads `mutaml-report.json` and reports each mutant the
-tests did not catch as INFO. SKIP without `mutaml-runner` or a stanza with
-`(instrumentation (backend mutaml))`, and on native Windows: Mutaml's runner
-shells out to Unix tools (`timeout`, `/dev/null`), so run it under WSL, Linux
-or macOS. Mutaml mutates a random 50% of sites by default; set `-mut-rate 100`
-in the stanza for a deterministic, complete run. Neither
-opt-in module is switched on by `--skip`.
+are exempt. The opt-in MegaLinter module is never switched on by `--skip`.
 
 24 native linters across 18 languages. The first 13 rows have dedicated CLI
 flags (`--eslint`, `--clippy`, …); the newer eleven (phpstan → ocamlformat) have **no

@@ -195,7 +195,6 @@ All forms work — bare words, `-short`, or `--long`:
 | `cppcheck` | | `--cppcheck` | cppcheck (C++) |
 | `htmlhint` | | `--htmlhint` | HTMLHint (HTML) |
 | `stylelint` | | `--stylelint` | Stylelint (CSS/SCSS) |
-| `ocaml-mutation` | | `--ocaml-mutation` | OCaml mutation testing via `dune test` (opt-in, slow) |
 
 The newer per-language linters — **PHPStan, RuboCop, SwiftLint, detekt,
 dart analyze, Scalafix, Credo, zig fmt, Luacheck, HLint, ocamlformat** — have no dedicated
@@ -276,11 +275,9 @@ equivalent exists: G0 parses each changed file with the tree-sitter grammar
 with your changes, and G2 runs `dune test` — failing closed when dune or
 `dune-project` is missing. G3 runs the suite under bisect_ppx (projects that opt
 in with `(instrumentation (backend bisect_ppx))`) and fails on changed functions
-or lines that never execute; G4 runs [Mutaml](https://github.com/jmid/mutaml)
-(projects that opt in with `(instrumentation (backend mutaml))`) and judges the
-mutants that land on the changed lines against `--kill` (Mutaml's runner is
-Unix-only: on native Windows G4 is reported as NOT proven). Anything that cannot
-run is listed as NOT proven in the verdict — never counted as a pass.
+or lines that never execute. There is no OCaml G4 (mutation testing): the
+verdict lists it as NOT proven, and anything else that cannot run is listed the
+same way — never counted as a pass.
 
 ### Project profiling
 
@@ -785,7 +782,7 @@ Grep the codebase for the current list, or see [ROADMAP.md](ROADMAP.md#needs-fix
 | Zig | `zig fmt` |
 | Lua | `luacheck` |
 | Haskell | `hlint` |
-| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network), `opam-deps` undeclared dune libraries, `ocaml-coverage` functions never run under `dune test` (bisect_ppx; OCaml's Q5), opt-in `ocaml-mutation` (`audit-test ocaml-mutation`; runs Mutaml, surviving mutants as INFO, OCaml's Q8) |
+| OCaml | `ocamlformat` (via `dune build @fmt`; needs `.ocamlformat`), `opam-osv` CVE scan of locked deps (network), `opam-deps` undeclared dune libraries, `ocaml-coverage` functions never run under `dune test` (bisect_ppx; OCaml's Q5) |
 
 Plus **MegaLinter** as an opt-in umbrella scan (`audit-test megalinter`) —
 thorough but slow, so it never runs by default.

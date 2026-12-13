@@ -196,22 +196,6 @@ def test_ocaml_g3_flags_changed_code_never_run(tmp_path):
     assert ok is False and "absent from coverage" in detail
 
 
-def test_ocaml_g4_judges_mutaml_results_on_changed_lines():
-    results = [  # (file, line, replacement, killed) as adapters.ocaml.mutaml gives
-        ("lib.ml", 1, "x <= 0", True),
-        ("lib.ml", 2, "false", False),
-        ("lib.ml", 9, "y - 1", False),  # not a changed line: ignored
-        ("other.ml", 1, "0", False),  # not a changed file: ignored
-    ]
-    ok, detail, survivors = gate._ocaml_g4(results, {"lib.ml": {1, 2}}, 60)
-    assert ok is False and detail.startswith("1/2 mutants killed (50%, Mutaml)")
-    assert survivors == ["lib.ml:2 [false] mutant SURVIVED"]
-    ok, _detail, _s = gate._ocaml_g4(results, {"lib.ml": {1}}, 60)
-    assert ok is True
-    ok, detail, _s = gate._ocaml_g4(results, {"lib.ml": {42}}, 60)
-    assert ok is None and "none of its 4 mutants" in detail
-
-
 def test_ocaml_gate_ignores_dune_build_output():
     """Found by a live dune run: an un-ignored _build/ showed up as changed,
     so G0 parsed dune's binary .pp.ml copies and G3 chased build copies."""

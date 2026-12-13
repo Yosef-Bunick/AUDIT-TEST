@@ -1,6 +1,5 @@
 """OCaml coverage (bisect_ppx) — the toolchain side of the gate's G3 and the
-``ocaml-coverage`` step, OCaml's counterpart of Q5. (Mutation testing — G4
-and ``ocaml-mutation`` — goes through Mutaml: see ``mutaml.py``.)
+``ocaml-coverage`` step, OCaml's counterpart of Q5.
 
 Coverage needs the project to opt in — a dune stanza with
 ``(instrumentation (backend bisect_ppx))`` — plus ``dune`` and
