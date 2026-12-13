@@ -44,13 +44,14 @@ import tempfile
 from collections import defaultdict, deque
 from pathlib import Path
 
-from audit_code.audit_shared import (
+from audit_code.core.audit_shared import (
     SKIP_PARTS,
     configured_encoding,
     force_utf8_streams,
     should_audit,
     utf8_subprocess_env,
 )
+from audit_code.core.paths import script_path
 
 # Library entry points that write files from C (no Python open() to catch),
 # and call shapes that write or print without changing their arguments.
@@ -88,7 +89,7 @@ _PY_NAMES = ("python", "python3", "py", "python.exe", "python3.exe", "py.exe")
 
 def load_config(root: Path) -> dict:
     """DEFAULTS merged with the target's [prune] table."""
-    from audit_code.config import load_project_config
+    from audit_code.core.config import load_project_config
 
     cfg = dict(DEFAULTS)
     cfg.update(load_project_config(root).get("prune", {}) or {})
@@ -104,7 +105,7 @@ def _norm(path: str | Path) -> str:
 
 def build_command(cmd: list[str], out: Path, root: Path, writers: list[str]):
     """argv that runs ``cmd`` under the tracer (keeps the user's interpreter)."""
-    tracer = str(Path(__file__).with_name("prune_trace.py"))
+    tracer = str(script_path("prune_trace"))
     if cmd and Path(cmd[0]).name.lower() in _PY_NAMES:
         exe, rest = cmd[0], cmd[1:]
     else:

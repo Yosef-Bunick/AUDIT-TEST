@@ -18,6 +18,7 @@ _SCRIPTS: dict[str, str] = {
     "audit_runtime": "audit_runtime.py",
     "audit_suite": "audit_suite.py",
     "audit_wiring": "audit_wiring.py",
+    "prune_trace": "prune_trace.py",
 }
 
 
