@@ -22,7 +22,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install audit-code
-        run: pip install audit-testing-tests
+        run: pip install audit-test
 
       - name: Install project deps
         run: pip install -e ".[dev]"

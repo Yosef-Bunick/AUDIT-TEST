@@ -1,0 +1,94 @@
+Next steps (possibly) — tool ideas for audit-test
+Originally a July 2026 brainstorm; status updated 2026-12-14 (v1.2.3).
+Committed plans and bugs live in ROADMAP.md; this is the wider idea list.
+
+Legend:  [done]  built   [partial]  part of it exists   [ ]  not started
+
+============================================================
+SPEED (the install/test loop)
+============================================================
+
+[done]    pytest-xdist   The suite runs tests in parallel (-n auto) when
+                         xdist is installed.
+[ ]       uv             pip replacement, 10-100x faster installs
+                         (uv pip install -e .).
+[ ]       ruff format    Replace black with ruff's formatter: same style,
+                         much faster. Today quality still runs black.
+[ ]       mypyc          Compile hot audit modules to C extensions (2-4x).
+[ ]       pre-commit     Run audit-test min / gate before every commit.
+
+============================================================
+ACCURACY (finding bugs you can't see)
+============================================================
+
+[ ]       pyright / basedpyright   Type narrowing and exhaustiveness checks
+                                   mypy misses.
+[ ]       refurb         100+ modernisation fixes ruff doesn't have.
+[ ]       slotscheck     Classes whose __slots__ don't actually save memory.
+[partial] deptry         Unused / missing dependencies in pyproject.toml.
+                         `deps` scans imports; the declared-vs-imported check
+                         is ROADMAP items 17 and 33.
+[ ]       eradicate      Commented-out code that rots silently.
+
+============================================================
+ANALYSIS (building better tools)
+============================================================
+
+[done]    tree-sitter    Deep AST rules for 10 languages, plus the import
+                         graph and def graphs (11 languages).
+[ ]       ast-grep       Structural search/replace with YAML rules (like
+                         semgrep, faster).
+[done]    profiler       Built on scalene instead of py-spy:
+                         `audit-test bottle tests` / `bottle app.py`.
+
+============================================================
+COMPANION TOOLS (outside audit-test's pre-commit/pre-release lane)
+============================================================
+
+[ ]       Runtime guard        Watches production: kills runaway subprocesses,
+                               logs secrets hitting stdout, alerts on unbounded
+                               memory. The live twin of the runtime audit.
+[ ]       Dependency updater   audit-upgrade: bump each outdated dep, run
+                               audit-test after each bump, roll back on failure.
+[ ]       Git history miner    audit-history: find commits matching bug
+                               patterns ("fix", "crash", "race"), cross with
+                               the most-changed files, flag hotspot modules.
+[ ]       API contract fuzzer  Feed public functions edge inputs (None, 0,
+                               empty, max int, NaN, huge strings) and record
+                               which crash. audit-test checks call sites; the
+                               fuzzer checks callees.
+[ ]       Onboarding runner    Fresh clone -> pip install -e . -> pytest ->
+                               audit-test, failing if any step breaks on a
+                               blank machine.
+
+============================================================
+PIPELINE STAGES  (Write -> Lookup -> Test -> Ship -> Monitor -> Maintain)
+============================================================
+
+[done]    Diff analyzer        `audit-test gate`: judges only the working-tree
+                               diff vs HEAD and reports findings your change
+                               introduced, not pre-existing debt.
+[partial] Fleet dashboard      `audit-test compare -p <root>` ranks every
+                               project under a folder (add --audit for HIGH
+                               counts). Missing: trends over time, per-rule
+                               totals across repos.
+[partial] Contract generator   T5 (patch-target drift) and R12 (prompt schema
+                               parity) check contracts; nothing generates them
+                               from type hints / docstrings / raises yet.
+[ ]       Migration tool       AST rewrites across breaking changes
+                               ("requests -> httpx", "setup.py ->
+                               pyproject.toml"), audit-test after each step,
+                               roll back what fails.
+[ ]       Scaffolder           audit-new my-tool: pyproject, src layout, tests,
+                               .audit-test-ignore and CI, green from commit 1.
+
+============================================================
+MOST LEVERAGE NEXT
+============================================================
+
+1. ruff format + uv          cheapest speed win for every run.
+2. deptry-style deps check   ROADMAP 17/33; would have caught the missing
+                             tree-sitter-cpp dependency.
+3. Fleet dashboard trends    build on `compare`'s output.
+4. Repo hygiene check        ROADMAP 49: stray tool output, stale lockfiles,
+                             wrong package names in examples.

@@ -70,6 +70,7 @@ all = [
 audit-code = "audit_code.cli:main"
 audit-test = "audit_code.cli:main"
 audit-tests = "audit_code.cli:main"
+"a-" = "audit_code.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
