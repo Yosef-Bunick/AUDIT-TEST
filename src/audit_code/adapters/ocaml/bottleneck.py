@@ -33,7 +33,7 @@ def _test_timing(target: Path) -> tuple[dict | None, str] | None:
         from audit_code.adapters.ocaml.runtime_profile import dune_test_timing
     except ModuleNotFoundError:
         return None, "SKIP: tree_sitter_ocaml not installed"
-    from audit_code.quality import _run
+    from audit_code.adapters.python.quality import _run
 
     return dune_test_timing(target, lambda c, cwd, t: _run(c, cwd, timeout=t))
 

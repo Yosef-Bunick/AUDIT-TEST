@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from audit_code import quality
+from audit_code.adapters.python import quality
 from audit_code.cli import args as cli_args
 from audit_code.cli import audit as cli_audit
 from audit_code.cli import dispatch as cli_dispatch

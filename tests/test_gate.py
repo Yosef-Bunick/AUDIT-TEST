@@ -8,7 +8,7 @@ module and the fixture's tests must kill them. The git-worktree orchestration
 
 import ast
 
-from audit_code import audit_gate as gate
+from audit_code.engines import audit_gate as gate
 from audit_code.adapters._language import GateContext
 from audit_code.adapters.ocaml import gate as ocaml_gate
 

@@ -5,7 +5,8 @@ These verify the subprocess is spawned, its SUMMARY parsed, and a real
 AuditResult returned — i.e. the wrapper completes instead of crashing.
 """
 
-from audit_code import phd, runner, runtime, suite, wiring
+from audit_code.adapters.python import phd, runtime, suite, wiring
+from audit_code.engines import runner
 from audit_code.core.models import AuditStatus
 
 _NON_CRASH = (AuditStatus.PASS, AuditStatus.WARN, AuditStatus.FAIL)

@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from audit_code import surgeon
+from audit_code.engines import surgeon
 from audit_code.cli.commands import check as cmd_check
 
 # ── parse_range ──────────────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ def test_cli_fix_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "fix",
             str(f),
@@ -167,7 +167,7 @@ def test_cli_dry_run(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "dry-run",
             str(f),
@@ -251,7 +251,7 @@ def test_cli_replace_cross_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "replace-cross",
             str(src),
@@ -388,7 +388,7 @@ def test_cli_copy_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "copy",
             str(src),
@@ -411,7 +411,7 @@ def test_cli_port_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "port",
             str(src),
@@ -468,7 +468,7 @@ def test_run_formatter_success(monkeypatch, tmp_path):
     def fake_run(cmd, capture_output, text, timeout):
         return subprocess.CompletedProcess(cmd, 0)
 
-    monkeypatch.setattr("audit_code.surgeon.subprocess.run", fake_run)
+    monkeypatch.setattr("audit_code.engines.surgeon.subprocess.run", fake_run)
     f = tmp_path / "x.py"
     f.write_text("x=1", encoding="utf-8")
     assert surgeon._run_formatter(f) is True
@@ -480,7 +480,7 @@ def test_run_formatter_tool_missing(monkeypatch, tmp_path):
     def fake_run(cmd, capture_output, text, timeout):
         raise FileNotFoundError
 
-    monkeypatch.setattr("audit_code.surgeon.subprocess.run", fake_run)
+    monkeypatch.setattr("audit_code.engines.surgeon.subprocess.run", fake_run)
     f = tmp_path / "x.py"
     f.write_text("x=1", encoding="utf-8")
     assert surgeon._run_formatter(f) is False
@@ -493,7 +493,7 @@ def test_run_formatter_timeout(monkeypatch, tmp_path):
     def fake_run(cmd, capture_output, text, timeout):
         raise subprocess.TimeoutExpired(cmd=["black"], timeout=30)
 
-    monkeypatch.setattr("audit_code.surgeon.subprocess.run", fake_run)
+    monkeypatch.setattr("audit_code.engines.surgeon.subprocess.run", fake_run)
     f = tmp_path / "x.py"
     f.write_text("x=1", encoding="utf-8")
     assert surgeon._run_formatter(f) is False

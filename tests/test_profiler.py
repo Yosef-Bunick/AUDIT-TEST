@@ -255,7 +255,7 @@ class _FakeResult:
 
 
 def test_audit_high_counts_shape(monkeypatch, tmp_path):
-    from audit_code import phd, wiring
+    from audit_code.adapters.python import phd, wiring
 
     monkeypatch.setattr(wiring, "run", lambda p: _FakeResult(3))
     monkeypatch.setattr(phd, "run", lambda p, *a, **k: _FakeResult(5))
@@ -388,7 +388,7 @@ def test_classify_skips_nameless_entry(tmp_path):
 
 
 def test_collect_dead_symbols_finds_dead(tmp_path):
-    from audit_code import wiring
+    from audit_code.adapters.python import wiring
 
     _write(
         tmp_path,

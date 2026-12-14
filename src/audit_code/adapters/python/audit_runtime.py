@@ -145,7 +145,7 @@ import sys
 from pathlib import Path
 
 from audit_code.core.audit_shared import iter_py_files, parse_text, read_and_parse
-from audit_code.core.paths import project_root
+from audit_code.core.paths import is_own_audit_script, project_root
 
 ROOT = project_root()
 # Allow --path override for audit-code wrapper
@@ -200,9 +200,7 @@ def is_test(p: Path) -> bool:
 
 
 def is_audit_file(p: Path) -> bool:
-    return p.parent == ROOT and (
-        p.name.startswith("audit_") or p.name == "run_all_audits.py"
-    )
+    return is_own_audit_script(p, ROOT)
 
 
 def collect():

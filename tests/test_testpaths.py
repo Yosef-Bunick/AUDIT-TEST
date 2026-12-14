@@ -1,4 +1,4 @@
-"""Tests for pytest-config-driven test discovery (audit_code.testpaths).
+"""Tests for pytest-config-driven test discovery (audit_code.adapters.python.testpaths).
 
 Regression cover for the hardcoded-`tests/` defect: in a repo whose real suite
 lives elsewhere and whose pyproject declares
@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from audit_code import quality, suite, testpaths
+from audit_code.adapters.python import quality, suite, testpaths
 
 
 def _mk(tmp_path: Path, rel: str, body: str = "def test_x():\n    assert True\n"):

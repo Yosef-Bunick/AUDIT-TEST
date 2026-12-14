@@ -6,13 +6,11 @@ come in through the language registry; this folder keeps the rest.
 
 from audit_code.adapters._registry import LANGUAGES
 from audit_code.integrations import (
-    bandit,
     megalinter,
     semgrep,
 )
 
 INTEGRATIONS = {
-    "bandit": bandit,
     "megalinter": megalinter,
     "semgrep": semgrep,
 }

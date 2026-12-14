@@ -102,11 +102,14 @@ class Tool:
 
     ``name`` is the module name users select (``--skip``, ``[audit]``) and must
     stay stable; ``module`` exposes ``run(target_root) -> AuditResult``.
+    ``auto`` tools run whenever their language is detected; the others run
+    only when selected by name.
     """
 
     name: str
     label: str
     module: ModuleType
+    auto: bool = True
 
 
 @dataclass(frozen=True)

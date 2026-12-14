@@ -50,10 +50,14 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
-from audit_code.audit_config import FULL_SUITE_TIMEOUT, MAX_SOLO_RERUNS, SOLO_TIMEOUT
+from audit_code.adapters.python.testpaths import pytest_targets
+from audit_code.core.audit_config import (
+    FULL_SUITE_TIMEOUT,
+    MAX_SOLO_RERUNS,
+    SOLO_TIMEOUT,
+)
 from audit_code.core.audit_shared import force_utf8_streams
 from audit_code.core.paths import project_root
-from audit_code.testpaths import pytest_targets
 
 ROOT = project_root()
 # Last-resort guess. _targets() below asks the project's pytest config first.

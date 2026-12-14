@@ -12,7 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from audit_code import prune
+from audit_code.engines import prune
 
 MAIN = """\
 import argparse

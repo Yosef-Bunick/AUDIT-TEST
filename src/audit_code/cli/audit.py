@@ -6,8 +6,8 @@ import sys
 from audit_code.core.config import load_project_config
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
 from audit_code.core.project import find_target_root
+from audit_code.engines.runner import run_suite
 from audit_code.reporting import json_report, junit, sarif
-from audit_code.runner import run_suite
 
 ALL_MODULES = {
     "syntax",

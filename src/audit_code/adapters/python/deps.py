@@ -11,7 +11,7 @@ from audit_code.core.models import (
 
 def run(target_root: Path, req: bool = False) -> AuditResult:
     """Scan dependencies. Prints report always; writes .requirements only with req=True."""
-    import audit_code.audit_deps as audit_deps
+    import audit_code.adapters.python.audit_deps as audit_deps
 
     audit_deps.ROOT = target_root.resolve()
 

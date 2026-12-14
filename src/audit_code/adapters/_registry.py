@@ -75,6 +75,7 @@ from audit_code.adapters.php.tools import TOOLS as PHP_TOOLS
 from audit_code.adapters.python.adapter import PythonAdapter
 from audit_code.adapters.python.defgraph import DEF_GRAPH as PYTHON_DEF_GRAPH
 from audit_code.adapters.python.imports import IMPORTS as PYTHON_IMPORTS
+from audit_code.adapters.python.tools import TOOLS as PYTHON_TOOLS
 from audit_code.adapters.ruby.adapter import RubyAdapter
 from audit_code.adapters.ruby.spec import SPEC as RUBY_SPEC
 from audit_code.adapters.ruby.tools import TOOLS as RUBY_TOOLS
@@ -102,7 +103,11 @@ from audit_code.adapters.zig.tools import TOOLS as ZIG_TOOLS
 
 LANGUAGES: tuple[Language, ...] = (
     Language(
-        "python", PythonAdapter, imports=PYTHON_IMPORTS, def_graph=PYTHON_DEF_GRAPH
+        "python",
+        PythonAdapter,
+        imports=PYTHON_IMPORTS,
+        def_graph=PYTHON_DEF_GRAPH,
+        tools=PYTHON_TOOLS,
     ),
     Language(
         "javascript",

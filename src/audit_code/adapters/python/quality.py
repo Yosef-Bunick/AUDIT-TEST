@@ -25,6 +25,11 @@ import tempfile
 import time
 from pathlib import Path
 
+from audit_code.adapters.python.manifests import (
+    declared_dependencies,
+    manifest_sources,
+)
+from audit_code.adapters.python.testpaths import discover_test_dirs
 from audit_code.core.audit_shared import (
     force_utf8_streams,
     read_and_parse,
@@ -41,11 +46,6 @@ from audit_code.core.models import (
     Finding,
     Severity,
 )
-from audit_code.manifests import (
-    declared_dependencies,
-    manifest_sources,
-)
-from audit_code.testpaths import discover_test_dirs
 
 EXCLUDE_DIRS = {
     ".git",
@@ -457,7 +457,7 @@ def _normalize_pkg(name: str) -> str:
 def _declared_dependencies(root: Path) -> set[str]:
     """Top-level dependency names declared by the project (normalized).
 
-    Delegates to audit_code.manifests, which — unlike the old nearest-manifest-
+    Delegates to audit_code.adapters.python.manifests, which — unlike the old nearest-manifest-
     only lookup — keeps searching sub-package manifests when the nearest one
     declares nothing (a tool-config-only root pyproject.toml). An empty set now
     genuinely means "this tree declares no dependencies anywhere", which is the

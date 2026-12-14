@@ -17,18 +17,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from audit_code import (
-    deps,
-    encoding_check,
-    phd,
-    quality,
-    runtime,
-    suite,
-    wiring,
-)
 from audit_code.adapters import discover
 from audit_code.adapters._registry import LANGUAGES
 from audit_code.adapters.base import run_tool, which
+from audit_code.adapters.python import deps, phd, quality, runtime, suite, wiring
+from audit_code.core import encoding_check
 from audit_code.core.audit_shared import force_utf8_streams
 from audit_code.core.config import EXCLUDE_DIRS, FULL_SUITE_TIMEOUT
 from audit_code.core.models import AuditResult, AuditStatus
@@ -41,8 +34,9 @@ from audit_code.profiles import load as profile_load
 LANGUAGE_LINTERS: dict[str, list[tuple[str, str]]] = {}
 # Languages that declare their tools in the registry (adapters/<lang>/tools/).
 for _lang in LANGUAGES:
-    if _lang.tools:
-        LANGUAGE_LINTERS[_lang.name] = [(t.name, t.label) for t in _lang.tools]
+    _auto = [(t.name, t.label) for t in _lang.tools if t.auto]
+    if _auto:
+        LANGUAGE_LINTERS[_lang.name] = _auto
 
 
 def run_suite(

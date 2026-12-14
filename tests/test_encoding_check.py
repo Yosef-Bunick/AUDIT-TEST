@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from audit_code import encoding_check
+from audit_code.core import encoding_check
 from audit_code.cli import audit as cli_audit
 from audit_code.cli import dispatch as cli_dispatch
 from audit_code.cli.commands import check as cmd_check
@@ -152,7 +152,7 @@ def test_encoding_is_a_selectable_module():
 def test_full_run_includes_encoding_step(tmp_path, monkeypatch):
     """A default (modules=None) run must schedule the encoding step."""
     (tmp_path / "a.py").write_bytes("x = 1\n".encode("utf-8"))
-    from audit_code import runner
+    from audit_code.engines import runner
 
     results = runner.run_suite(tmp_path, mode="default", modules={"encoding"})
     assert any(r.audit_id == "encoding" for r in results)

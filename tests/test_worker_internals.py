@@ -11,17 +11,15 @@ import subprocess
 
 import pytest
 
-from audit_code import (
+from audit_code.adapters.python import (
     audit_deps,
-    audit_gate,
     audit_runtime,
     audit_suite,
     audit_wiring,
     deps,
-    gate,
-    run_all_audits,
 )
-from audit_code import suite as suite_mod
+from audit_code.engines import audit_gate, gate, run_all_audits
+from audit_code.adapters.python import suite as suite_mod
 from audit_code.adapters.cpp.adapter import CppAdapter
 from audit_code.adapters.csharp.adapter import CsharpAdapter
 from audit_code.adapters.go.adapter import GoAdapter

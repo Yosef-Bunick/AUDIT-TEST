@@ -34,8 +34,8 @@ from audit_code.adapters.cpp.tools import clang_tidy
 from audit_code.adapters.cpp.tools import cppcheck
 from audit_code.adapters.html.tools import htmlhint
 from audit_code.adapters.html.tools import stylelint
+from audit_code.adapters.python.tools import bandit
 from audit_code.integrations import (
-    bandit,
     semgrep,
 )
 

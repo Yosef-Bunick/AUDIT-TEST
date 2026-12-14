@@ -1,7 +1,7 @@
 """Tests for the remaining audit internals: audit_deps import scanning and
 audit_suite's failure/skip classification."""
 
-from audit_code import audit_deps, audit_suite
+from audit_code.adapters.python import audit_deps, audit_suite
 
 # ── audit_deps: third-party import inventory ──
 

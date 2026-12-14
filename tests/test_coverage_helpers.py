@@ -8,7 +8,8 @@ audits. These import and drive them directly so the execution is visible.
 
 import ast
 
-from audit_code import audit_phd, audit_runtime, audit_wiring, reporting
+from audit_code.adapters.python import audit_phd, audit_runtime, audit_wiring
+from audit_code import reporting
 from audit_code.adapters.rust.adapter import RustAdapter
 from audit_code.core.models import AuditStatus
 from audit_code.integrations import megalinter

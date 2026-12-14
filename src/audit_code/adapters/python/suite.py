@@ -9,6 +9,7 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+from audit_code.adapters.python.testpaths import pytest_targets
 from audit_code.core.audit_shared import force_utf8_streams
 from audit_code.core.config import (
     FULL_SUITE_TIMEOUT,
@@ -16,11 +17,10 @@ from audit_code.core.config import (
     SOLO_TIMEOUT,
 )
 from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
-from audit_code.testpaths import pytest_targets
 
 PYTEST_ARGS = ["-q", "--tb=no", "-p", "no:logfire", "-p", "no:deepeval"]
 # Last-resort guess only. The real targets come from the project's own pytest
-# config (`testpaths`) via audit_code.testpaths.pytest_targets() — hardcoding
+# config (`testpaths`) via audit_code.adapters.python.testpaths.pytest_targets() — hardcoding
 # "tests" made S1/S2 triage a stale one-file directory in any repo whose suite
 # lives elsewhere.
 TESTS_DIR = "tests"
@@ -377,7 +377,8 @@ def run(
     for both audits instead of two).
 
     tests: explicit test directory (the --tests flag). When omitted, the
-    project's own pytest `testpaths` decides — see audit_code.testpaths."""
+    project's own pytest `testpaths` decides — see audit_code.adapters.python.testpaths.
+    """
     findings: list[Finding] = []
     stdout_lines: list[str] = []
     force_utf8_streams()

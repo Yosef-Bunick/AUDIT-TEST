@@ -60,11 +60,15 @@ import tempfile
 import warnings
 from pathlib import Path
 
-from audit_code.audit_config import DOC_THRESHOLD_PCT, MIN_FLAG_BODY_LINES, TOOL_TIMEOUT
+from audit_code.adapters.python.manifests import declared_dependencies
+from audit_code.adapters.python.testpaths import discover_test_dirs
+from audit_code.core.audit_config import (
+    DOC_THRESHOLD_PCT,
+    MIN_FLAG_BODY_LINES,
+    TOOL_TIMEOUT,
+)
 from audit_code.core.audit_shared import EXCLUDE_DIRS, force_utf8_streams
 from audit_code.core.paths import project_root
-from audit_code.manifests import declared_dependencies
-from audit_code.testpaths import discover_test_dirs
 
 ROOT = project_root()
 
@@ -271,7 +275,7 @@ def q_mypy(root: Path, counts: dict, strict: bool):
 def _declared_deps(root: Path) -> set:
     """Top-level dependency names (PEP 503 normalized) declared by the project.
 
-    Delegates to audit_code.manifests: nearest manifest first, then sub-package
+    Delegates to audit_code.adapters.python.manifests: nearest manifest first, then sub-package
     manifests when the nearest declares nothing (a tool-config-only root
     pyproject.toml). Empty set = no dependencies declared anywhere, the only
     case where the environment fallback in q_cves is correct.

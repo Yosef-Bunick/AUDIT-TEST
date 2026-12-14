@@ -23,7 +23,7 @@ def _run_phd(tmp_path, code, extra_files=None):
         [
             sys.executable,
             "-m",
-            "audit_code.audit_phd",
+            "audit_code.adapters.python.audit_phd",
             "--path",
             str(tmp_path),
             "--json",

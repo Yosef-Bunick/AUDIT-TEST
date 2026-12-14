@@ -402,7 +402,7 @@ def audit_high_counts(project: Path | str) -> dict:
     Imported lazily so the fast, pure-AST profiling path never pays the cost of
     (or depends on) the subprocess-driven audit modules unless asked.
     """
-    from audit_code import phd, wiring
+    from audit_code.adapters.python import phd, wiring
     from audit_code.engines.polyglot import engine as polyglot
 
     project = Path(project)

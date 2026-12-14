@@ -39,7 +39,7 @@ def test_parse_imports_ignores_external():
 
 def test_resolve_local_finds_module():
     root = _package_root(Path("src/audit_code/cli/dispatch.py"))
-    found = _resolve_local(root, "audit_code.runner")
+    found = _resolve_local(root, "audit_code.engines.runner")
     assert found is not None
     assert "runner" in found
 

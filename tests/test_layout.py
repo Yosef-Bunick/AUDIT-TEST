@@ -22,32 +22,38 @@ from audit_code.engines.polyglot import types
 PKG = Path(__file__).resolve().parent.parent / "src" / "audit_code"
 NAMES = {lang.name for lang in LANGUAGES}
 
-# Language-neutral code: new packages plus the flat modules that become
-# engines in later phases.
-ENGINE_DIRS = ("cli", "engines")
-FLAT_ENGINES = (
-    "audit_gate",
-    "gate",
-    "phd",
-    "prune",
-    "quality",
-    "runner",
-    "runtime",
-    "suite",
-    "wiring",
-)
+# Language-neutral code: everything outside adapters/.
+ENGINE_DIRS = ("cli", "core", "engines", "integrations", "reporting")
 
 # (file relative to the package, language) — direct imports of a language.
-KNOWN_IMPORT_LEAKS: set[tuple[str, str]] = set()
+# Python is the reference language: its six audits (wiring, phd, runtime,
+# deps, quality, suite) are the core suite the runner schedules around a
+# shared coverage run, and several engines reuse Python helpers. They live in
+# adapters/python/ like every language; these are the engine-side callers.
+# They may shrink as Python's part moves behind registry hooks; nothing new
+# may be added without a reason here.
+KNOWN_IMPORT_LEAKS = {
+    ("engines/runner.py", "python"),  # schedules Python's six audits
+    ("engines/audit_gate.py", "python"),  # G3/G4 use Python's def spans
+    ("engines/callgraph.py", "python"),  # Python call graph: is_test helper
+    ("engines/profiler.py", "python"),  # audit_high_counts: Python wiring/phd
+    ("cli/commands/bottleneck.py", "python"),  # BOTTLE1/2 from Python phd
+    ("cli/commands/profile.py", "python"),  # deadcode via Python wiring
+}
 
-# (file, extension literal) inside cli/ and engines/.
+# (file, extension literal) outside adapters/.
 KNOWN_EXTENSION_LEAKS = {
-    ("engines/profiler.py", ".py"),  # phase 9: Python's walk -> adapters/python
+    ("core/audit_shared.py", ".py"),  # iter_py_files: the shared discovery
+    ("engines/audit_gate.py", ".py"),  # Python's G0-G4 ladder
+    ("engines/profiler.py", ".py"),  # Python's AST profile walk
+    ("engines/prune.py", ".py"),  # prune traces Python runs
+    ("engines/prune_trace.py", ".py"),  # skips interpreter files
+    ("engines/surgeon.py", ".py"),  # edits Python sources
 }
 
 
 def _engine_files() -> list[Path]:
-    files = [PKG / f"{m}.py" for m in FLAT_ENGINES if (PKG / f"{m}.py").exists()]
+    files: list[Path] = []
     for d in ENGINE_DIRS:
         files += sorted((PKG / d).rglob("*.py"))
     return files
@@ -160,15 +166,13 @@ def test_rule_types_build_from_strings():
 
 def test_language_tools_reach_integrations_and_runner():
     from audit_code.integrations import INTEGRATIONS
-    from audit_code.runner import LANGUAGE_LINTERS
+    from audit_code.engines.runner import LANGUAGE_LINTERS
 
     for lang in LANGUAGES:
         for tool in lang.tools:
             assert INTEGRATIONS[tool.name] is tool.module, tool.name
-        if lang.tools:
-            assert LANGUAGE_LINTERS[lang.name] == [
-                (t.name, t.label) for t in lang.tools
-            ]
+        auto = [(t.name, t.label) for t in lang.tools if t.auto]
+        assert LANGUAGE_LINTERS.get(lang.name, []) == auto, lang.name
 
 
 def test_language_tools_live_in_their_language_folder():

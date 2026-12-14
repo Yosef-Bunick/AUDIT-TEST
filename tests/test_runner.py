@@ -15,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from audit_code import quality, runner
+from audit_code.adapters.python import quality
+from audit_code.engines import runner
 from audit_code.adapters.python.adapter import PythonAdapter
 from audit_code.cli import dispatch as cli_dispatch
 from audit_code.core.models import AuditStatus
@@ -215,7 +216,7 @@ def test_framework_wired_methods_heuristic():
     methods and methods of locally-based classes stay eligible."""
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    from audit_code import audit_wiring
+    from audit_code.adapters.python import audit_wiring
 
     src = (
         "from html.parser import HTMLParser\n"

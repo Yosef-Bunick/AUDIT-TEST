@@ -5,7 +5,7 @@ Each q_* function is driven against a fixture; tools that may be absent
 the three severity buckets the functions accumulate into.
 """
 
-from audit_code import audit_quality as q
+from audit_code.adapters.python import audit_quality as q
 
 
 def _counts():

@@ -25,7 +25,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-from audit_code.audit_wiring import is_test
+from audit_code.adapters.python.audit_wiring import is_test
 from audit_code.core.audit_shared import (
     configured_encoding,
     force_utf8_streams,

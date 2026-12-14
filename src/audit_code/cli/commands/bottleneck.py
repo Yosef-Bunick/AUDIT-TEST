@@ -11,7 +11,7 @@ from audit_code.core.project import find_target_root
 
 def _bottleneck_static(target: Path) -> dict:
     """Run the phd audit in-process, keep only BOTTLE1/BOTTLE2 findings."""
-    from audit_code import audit_phd
+    from audit_code.adapters.python import audit_phd
     from audit_code.core.audit_shared import thread_capture_stdout
 
     audit_phd.ROOT = target.resolve()
@@ -107,7 +107,7 @@ def _bottleneck_quality_timing(target: Path) -> dict:
     restoring them) is enough to time each gate without touching run()."""
     import time
 
-    from audit_code import quality
+    from audit_code.adapters.python import quality
 
     elapsed: dict[str, float] = {}
     originals = {name: getattr(quality, name) for name in _QUALITY_GATE_FUNCS}
@@ -178,7 +178,7 @@ def _bottleneck_profile(target: Path, spec: str) -> tuple[dict | None, str]:
     """Run scalene against *spec* ('tests' or a script). Returns (data, note)."""
     import tempfile
 
-    from audit_code.quality import _run, _tool
+    from audit_code.adapters.python.quality import _run, _tool
 
     tool = _tool("scalene", target)
     if not tool:

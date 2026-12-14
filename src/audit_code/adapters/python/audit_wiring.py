@@ -135,7 +135,7 @@ from audit_code.core.audit_shared import (
     parse_text,
     read_and_parse,
 )
-from audit_code.core.paths import project_root
+from audit_code.core.paths import is_own_audit_script, project_root
 
 ROOT = project_root()
 # Allow --path override for audit-code wrapper
@@ -241,10 +241,8 @@ def is_test(path: Path) -> bool:
 def collect_files():
     prod, test = {}, {}
     for p in iter_py_files(ROOT):
-        # the audit suite itself (root-level audit_*.py + runner) is not the engine
-        if p.parent == ROOT and (
-            p.name.startswith("audit_") or p.name == "run_all_audits.py"
-        ):
+        # the audit suite itself (its own audit scripts) is not the engine
+        if is_own_audit_script(p, ROOT):
             continue
         txt, _tree, _err = read_and_parse(p)
         if txt is None:

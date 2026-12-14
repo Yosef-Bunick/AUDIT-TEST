@@ -2,11 +2,11 @@
 
 import sys
 
-from audit_code import encoding_check
+from audit_code.core import encoding_check
 from audit_code.core.audit_shared import normalize_encoding
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
 from audit_code.core.project import find_target_root
-from audit_code.surgeon import main as surgeon_main
+from audit_code.engines.surgeon import main as surgeon_main
 
 
 def _handle_fix() -> None:  # audit: ok (CLI entry point)

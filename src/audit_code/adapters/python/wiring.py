@@ -32,7 +32,7 @@ def run(target_root: Path, strict: bool = True) -> AuditResult:
 
     Calls audit_wiring.main() directly instead of subprocess.
     """
-    from audit_code import audit_wiring  # late import — heavy
+    from audit_code.adapters.python import audit_wiring  # late import — heavy
 
     # Reset ROOT — module-level state persists across calls in-process
     audit_wiring.ROOT = target_root.resolve()

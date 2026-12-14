@@ -25,7 +25,7 @@ def run(target_root: Path, severity: str | None = "HIGH") -> AuditResult:
 
     severity: "HIGH" (only HIGH), "MEDIUM" (HIGH+MEDIUM), None (all)
     """
-    from audit_code import audit_phd  # late import — audit_phd is heavy
+    from audit_code.adapters.python import audit_phd  # late import — audit_phd is heavy
 
     # Reset ROOT — module-level state persists across calls in-process
     audit_phd.ROOT = target_root.resolve()

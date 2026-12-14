@@ -7,7 +7,7 @@ and asserts the checks actually fire.
 
 import re
 
-from audit_code import audit_phd as phd
+from audit_code.adapters.python import audit_phd as phd
 
 
 def test_main_flags_multiple_high_checks(monkeypatch, tmp_path, capsys):

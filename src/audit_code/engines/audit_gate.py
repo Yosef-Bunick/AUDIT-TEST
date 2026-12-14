@@ -46,21 +46,20 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from audit_code.adapters._language import GateContext
 from audit_code.adapters._registry import LANGUAGES
-from audit_code.audit_config import (
+from audit_code.adapters.python.audit_quality import _def_spans  # noqa: E402
+from audit_code.core.audit_config import (
     MAX_MUTANTS,
     MIN_BODY_LINES,
     MUTANT_TEST_TIMEOUT,
     SUITE_TIMEOUT,
 )
-from audit_code.audit_quality import _def_spans  # noqa: E402
 from audit_code.core.audit_shared import (
     EXCLUDE_DIRS,
     force_utf8_streams,
 )
-from audit_code.core.paths import project_root
+from audit_code.core.paths import project_root, repo_script
 
 ROOT = project_root()
 # Allow --path override for audit-code wrapper
@@ -70,10 +69,11 @@ for _i, _a in enumerate(sys.argv):
         break
 TESTS_DIR = "tests"
 PYTEST_BASE = ["-q", "--tb=no", "-p", "no:logfire"]
+# Paths inside the judged checkout: each side of G1 runs its own copy.
 STATIC_AUDITS = [
-    os.path.join("src", "audit_code", "audit_wiring.py"),
-    os.path.join("src", "audit_code", "audit_phd.py"),
-    os.path.join("src", "audit_code", "audit_runtime.py"),
+    str(repo_script("audit_wiring")),
+    str(repo_script("audit_phd")),
+    str(repo_script("audit_runtime")),
 ]
 
 HIGH_RE = re.compile(r"HIGH-confidence findings:\s*(\d+)|SUMMARY\s+HIGH:\s*(\d+)")

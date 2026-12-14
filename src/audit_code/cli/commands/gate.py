@@ -3,7 +3,7 @@
 import argparse
 
 from audit_code.core.project import find_target_root
-from audit_code.gate import run_gate as gate_main
+from audit_code.engines.gate import run_gate as gate_main
 
 
 def build_gate_parser() -> argparse.ArgumentParser:
