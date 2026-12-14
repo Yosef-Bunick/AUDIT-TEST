@@ -1,6 +1,17 @@
 # Changelog
 
-## 1.2.3 (current)
+## 1.3.0 (current)
+
+### Added
+- `a-`: a short fourth command name, identical to `audit-test`.
+
+### Changed
+- `examples/github-actions.yml` installs `audit-test` (the old package name
+  did not exist on PyPI).
+- Removed leftover repo files (an empty Scalene profile, a finished
+  to-do list, an unrelated example config).
+
+## 1.2.3
 
 ### Changed
 - PyPI metadata: author, project links, classifiers and keywords; the

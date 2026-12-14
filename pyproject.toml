@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "audit-test"
-version = "1.2.3"
+version = "1.3.0"
 description = "Polyglot code auditor that checks code quality and whether your tests actually catch bugs — wiring, static analysis, syntax and test-suite checks across 22 languages, plus execution-coverage (Python, OCaml) and mutation (Python) gates, in one fail-closed verdict"
 requires-python = ">=3.10"
 license = "CC-BY-NC-ND-4.0"
@@ -70,6 +70,7 @@ all = [
 audit-code = "audit_code.cli:main"
 audit-test = "audit_code.cli:main"
 audit-tests = "audit_code.cli:main"
+"a-" = "audit_code.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

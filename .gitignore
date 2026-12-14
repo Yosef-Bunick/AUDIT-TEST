@@ -37,6 +37,7 @@ htmlcov/
 *.phl
 audit_result.json
 .requirements
+scalene-profile.json
 
 # Temp
 *.tmp

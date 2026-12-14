@@ -126,7 +126,7 @@ Built-in defaults (`.venv`, `venv`, `__pycache__`, `.git`, `node_modules`, `dist
 - Install: `pip install -e . --break-system-packages`
 - Commit format: short descriptive message, no version prefix needed
 - Push may need Windows terminal (WSL lacks GitHub creds)
-- Aliases: `audit-test`, `audit-code`, `audit-tests` all identical
+- Aliases: `audit-test`, `audit-code`, `audit-tests`, `a-` all identical
 - PyPI publishing: Trusted Publishing via GitHub Actions — push `v*` tag. Tag must point to commit with matching version in `pyproject.toml` and `__init__.py`. `skip-existing: true` means wrong-version builds fail silently (workflow green, nothing lands on PyPI). If tag force-push is rejected, bump to next version.
 
 **CLI module flags** (any combination, --flag or bare word):

@@ -18,6 +18,13 @@ linters across 22 languages. All in one shot. Zero config needed.
 pip install audit-test
 ```
 
+That gives you four identical commands: `audit-test`, `audit-code`,
+`audit-tests` and the short `a-`:
+
+```powershell
+a- v            # same as audit-test v
+```
+
 This pulls the core Python linters automatically (**ruff, bandit, mypy, black,
 coverage**) plus the tree-sitter grammars behind the deep polyglot AST rules
 (JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++, OCaml) — so the Python audit **and**
@@ -81,12 +88,13 @@ duplicates. If you installed into a virtualenv or system-wide rather than with
 
 ## Usage
 
-Three commands — all identical:
+Four commands — all identical (`a-` is the short one):
 
 ```powershell
 audit-test
 audit-code
 audit-tests
+a-
 ```
 Bare words or flags — both work:
 

@@ -2,7 +2,7 @@
 # One pattern per line. Lines starting with # are comments.
 # Blank lines are ignored.
 #
-# These are MERGED with the built-in defaults in audit_shared.py.
+# These are MERGED with the built-in defaults in core/audit_shared.py.
 # Patterns match directory/file name parts (exact match, not substring).
 #
 # Built-in defaults:
