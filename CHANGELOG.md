@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Source reorganised into one folder per language plus shared engines; see
+  `docs/architecture.md`. `src/audit_code/` now holds `cli/` (one file per
+  command), `core/` (shared helpers), `engines/` (polyglot, runner, gate,
+  graph, call graph, profiler, prune), `adapters/<lang>/` (everything for
+  one language, including its linters) and `integrations/` (semgrep,
+  megalinter). Engines reach languages only through the registry in
+  `adapters/_registry.py`.
+- The standalone audit scripts moved: `audit_*.py` to
+  `src/audit_code/adapters/python/`, `audit_gate.py` and
+  `run_all_audits.py` to `src/audit_code/engines/`.
+- `python -m audit_code.callgraph` is now
+  `python -m audit_code.engines.callgraph`. Commands, flags, tool names and
+  `audit-code.toml` settings are unchanged.
+- Cross-language graph edges now name every language (`.mjs`, `.kt`,
+  `.swift`, `.php`, `.cc`, ... had no name before).
+
+### Added
+- `audit-test prune`: which code one command needs for the outputs you
+  want (draft; see `docs/prune.md`).
+
 ## 0.4.1 (current)
 
 ### Added

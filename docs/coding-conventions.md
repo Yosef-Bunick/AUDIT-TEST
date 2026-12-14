@@ -159,7 +159,7 @@ Built-in defaults (`.venv`, `venv`, `__pycache__`, `.git`, `node_modules`, `dist
 - Verify pre-existing: `git stash && python3 -m pytest tests/test_sandbox.py -q`
 - 4.8GB `bunick-ai-desktop/` excluded via `.audit-test-ignore`
 - Audit (WSL): `timeout 90 /mnt/c/AI/audit/.venv/bin/audit-code --min --path .`
-- Audit (Windows PS): `audit-code --min`, standalone phd: `python C:\AI\audit\audit_phd.py --path . --min-severity=HIGH`
+- Audit (Windows PS): `audit-code --min`, standalone phd: `python src\audit_code\adapters\python\audit_phd.py --path . --min-severity=HIGH`
 - **Always use `--path .` with standalone scripts** — without it they walk up to parent directory
 
 ## Pitfalls
@@ -266,7 +266,7 @@ File is guaranteed clean after the call. No separate lint step needed.
 
 **PHL DLL** — when writing code that uses stdlib/NumPy/Pandas/etc., query the PHL DLL first for exact signatures: `phl("python:json.load")` or `phl("pd:read_csv")`. Avoids agents guessing wrong APIs. Load `phl-reference-lookup` skill for engine list and usage.
 
-**Standalone scripts** — run individual audits without the CLI wrapper (useful for dev/debug):
+**Standalone scripts** — run individual audits without the CLI wrapper (useful for dev/debug). Paths are relative to `src/audit_code/`: the `audit_*` scripts are in `adapters/python/`, `audit_gate.py` and `run_all_audits.py` in `engines/`. Layout: [architecture.md](architecture.md).
 
 | Script | Does |
 |--------|------|

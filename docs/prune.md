@@ -1,6 +1,6 @@
 # prune — keep only what one command needs for the outputs you want
 
-**Status: rough draft** (`src/audit_code/prune.py` + `prune_trace.py`, `tests/test_prune.py`).
+**Status: rough draft** (`src/audit_code/engines/prune.py` + `prune_trace.py`, `tests/test_prune.py`).
 
 `deadcode` asks "does anything use this?". prune asks "for **this** command and
 **these** output files, which code did the work that ended up in them?"
