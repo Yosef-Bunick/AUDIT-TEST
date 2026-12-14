@@ -6,7 +6,11 @@ from audit_code.cli.args import _emit, _split_path_json
 from audit_code.core.config import load_project_config
 from audit_code.core.models import EXIT_PASS
 from audit_code.core.project import find_target_root
-from audit_code.profiler import classify_dead_symbols, compare_projects, profile_project
+from audit_code.engines.profiler import (
+    classify_dead_symbols,
+    compare_projects,
+    profile_project,
+)
 
 
 def _profile_summary(name: str, prof: dict) -> str:

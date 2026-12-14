@@ -6,7 +6,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from audit_code.callgraph import (
+from audit_code.engines.callgraph import (
     CallGraph,
     feeders,
     issue_seeds,
@@ -326,7 +326,13 @@ def test_issue_text_alone_finds_partial_name_matches():
 def test_process_exit_flushes_output_and_keeps_exit_code():
     with tempfile.TemporaryDirectory() as d:
         root = _repo(d)
-        cmd = [sys.executable, "-m", "audit_code.callgraph", "--path", str(root)]
+        cmd = [
+            sys.executable,
+            "-m",
+            "audit_code.engines.callgraph",
+            "--path",
+            str(root),
+        ]
         ok = subprocess.run(
             cmd + ["--json", "--no-text"], capture_output=True, text=True, check=False
         )

@@ -27,12 +27,10 @@ NAMES = {lang.name for lang in LANGUAGES}
 ENGINE_DIRS = ("cli", "engines")
 FLAT_ENGINES = (
     "audit_gate",
-    "callgraph",
     "defgraph",
     "gate",
     "graph",
     "phd",
-    "profiler",
     "prune",
     "quality",
     "runner",
@@ -47,7 +45,9 @@ KNOWN_IMPORT_LEAKS = {
 }
 
 # (file, extension literal) inside cli/ and engines/.
-KNOWN_EXTENSION_LEAKS: set[tuple[str, str]] = set()
+KNOWN_EXTENSION_LEAKS = {
+    ("engines/profiler.py", ".py"),  # phase 9: Python's walk -> adapters/python
+}
 
 
 def _engine_files() -> list[Path]:

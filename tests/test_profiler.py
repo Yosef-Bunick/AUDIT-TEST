@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from audit_code import profiler
+from audit_code.engines import profiler
 from audit_code.cli.commands import profile as cmd_profile
 
 
