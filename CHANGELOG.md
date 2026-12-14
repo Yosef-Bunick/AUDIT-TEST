@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0 (current)
 
 ### Changed
 - Source reorganised into one folder per language plus shared engines; see
@@ -23,7 +23,7 @@
 - `audit-test prune`: which code one command needs for the outputs you
   want (draft; see `docs/prune.md`).
 
-## 0.4.1 (current)
+## 0.4.1
 
 ### Added
 - `tree-sitter-cpp` shipped as a core dependency — the C/C++ deep AST pass
