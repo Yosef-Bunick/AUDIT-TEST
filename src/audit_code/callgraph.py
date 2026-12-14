@@ -83,12 +83,6 @@ _PYTEST_FRAME_RE = re.compile(
     r"^(?P<file>(?:[A-Za-z]:)?[^\s:\"<>|]+\.py):(?P<line>\d+):(?:\s+in\s+(?P<func>\S+))?"
 )
 _PYTEST_SECTION_RE = re.compile(r"^_{3,} .+ _{3,}$", re.MULTILINE)
-_OCAML_FRAME_RE = re.compile(
-    r"^(?:Raised at|Re-raised at|Called from|Raised by primitive operation at)"
-    r"\s+(?:(?P<func>\S+) in )?file \"(?P<file>[^\"]+)\""
-    r"(?: \(inlined\))?, line (?P<line>\d+)",
-    re.MULTILINE,
-)
 _WORD_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _CAMEL_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+|\d+")
 
@@ -287,23 +281,34 @@ class CallGraph:
                 self.nodes[owner].mod.rel, owner, self._walk, owner, body, scope
             )
         self._jobs = []
-        self._load_ocaml()
+        self._load_languages()
 
-    def _load_ocaml(self) -> None:
-        """OCaml sources join the same graph (see adapters/ocaml/callgraph)."""
+    def _load_languages(self) -> None:
+        """Other languages' sources join the same graph through their
+        registry ``load_callgraph`` hook (e.g. adapters/ocaml/callgraph)."""
+        from audit_code.adapters._registry import LANGUAGES
         from audit_code.engines.polyglot import engine as polyglot
 
-        files = polyglot.detect(self.root).get("ocaml")
-        if not files:
+        hooked = [
+            (lang.name, lang.load_callgraph)
+            for lang in LANGUAGES
+            if lang.load_callgraph is not None
+        ]
+        if not hooked:
             return
-        try:
-            from audit_code.adapters.ocaml.callgraph import load_ocaml
-        except ModuleNotFoundError:
-            for f in files:
-                rel = f.relative_to(self.root).as_posix()
-                self.skipped.append((rel, "tree_sitter_ocaml not installed"))
-            return
-        load_ocaml(self, files, Node, _Mod)
+        detected = polyglot.detect(self.root)
+        for name, load_callgraph in hooked:
+            files = detected.get(name)
+            if not files:
+                continue
+            try:
+                add_language = load_callgraph()
+            except ModuleNotFoundError as exc:
+                for f in files:
+                    rel = f.relative_to(self.root).as_posix()
+                    self.skipped.append((rel, f"{exc.name} not installed"))
+                continue
+            add_language(self, files, Node, _Mod)
 
     def _guarded(self, rel: str, where: str, fn, *args) -> None:
         """Run one unit of work (a module, class or body); a failure skips it.
@@ -1155,13 +1160,15 @@ def parse_traceback(text: str) -> list[tuple[str, int, str]]:
                 )
         if frames:
             return frames
-    # OCaml backtraces list the raise first: "Raised at M.f in file "m.ml",
-    # line 3, ..." / "Called from ...". Reverse to outermost-first.
-    frames = [
-        (m.group("file"), int(m.group("line")), (m.group("func") or "").split(".")[-1])
-        for m in _OCAML_FRAME_RE.finditer(text)
-    ]
-    return list(reversed(frames))
+    # Other languages' runtime backtraces, through their registry hook.
+    from audit_code.adapters._registry import LANGUAGES
+
+    for lang in LANGUAGES:
+        if lang.parse_backtrace is not None:
+            frames = lang.parse_backtrace(text)
+            if frames:
+                return frames
+    return []
 
 
 def issue_seeds(g: CallGraph, issue: str, stop: frozenset[str], cap: int) -> list[str]:

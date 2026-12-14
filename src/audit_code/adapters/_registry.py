@@ -34,7 +34,10 @@ from audit_code.adapters.kotlin.spec import SPEC as KOTLIN_SPEC
 from audit_code.adapters.kotlin.spec import load_ast_check as kotlin_ast
 from audit_code.adapters.lua.adapter import LuaAdapter
 from audit_code.adapters.lua.spec import SPEC as LUA_SPEC
+from audit_code.adapters.ocaml import hooks as ocaml_hooks
 from audit_code.adapters.ocaml.adapter import OCamlAdapter
+from audit_code.adapters.ocaml.bottleneck import BOTTLENECK as OCAML_BOTTLENECK
+from audit_code.adapters.ocaml.gate import GATE as OCAML_GATE
 from audit_code.adapters.ocaml.spec import SPEC as OCAML_SPEC
 from audit_code.adapters.ocaml.spec import load_ast_check as ocaml_ast
 from audit_code.adapters.ocaml.tools import TOOLS as OCAML_TOOLS
@@ -90,6 +93,11 @@ LANGUAGES: tuple[Language, ...] = (
         spec=OCAML_SPEC,
         load_ast=ocaml_ast,
         tools=OCAML_TOOLS,
+        gate=OCAML_GATE,
+        bottleneck=OCAML_BOTTLENECK,
+        load_callgraph=ocaml_hooks.load_callgraph,
+        parse_backtrace=ocaml_hooks.parse_backtrace,
+        profile=ocaml_hooks.profile,
     ),
     # Spec only: scanned by the polyglot engine, no adapter of their own.
     Language("css", spec=CSS_SPEC),

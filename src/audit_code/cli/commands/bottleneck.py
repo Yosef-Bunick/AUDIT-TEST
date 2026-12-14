@@ -28,29 +28,31 @@ def _bottleneck_static(target: Path) -> dict:
     except (StopIteration, json.JSONDecodeError):
         data = {}
     found = {cid: list(data.get(cid, [])) for cid in ("BOTTLE1", "BOTTLE2")}
-    for cid, items in _bottleneck_ocaml(target).items():
+    for cid, items in _bottleneck_languages(target).items():
         found[cid].extend(items)
     return found
 
 
-def _bottleneck_ocaml(target: Path) -> dict:
-    """OCaml's BOTTLE1/BOTTLE2: sequential Lwt_list.*_s, and blocking calls
-    inside Lwt/Eio functions — from the OCaml AST pass."""
+def _bottleneck_languages(target: Path) -> dict:
+    """BOTTLE1/BOTTLE2 from every other language with a ``bottleneck`` hook
+    (OCaml: sequential Lwt_list.*_s, blocking calls inside Lwt/Eio)."""
+    from audit_code.adapters._registry import LANGUAGES
     from audit_code.engines.polyglot import engine as polyglot
 
-    files = polyglot.detect(target).get("ocaml")
-    if not files:
+    hooked = [
+        (lang.name, lang.bottleneck)
+        for lang in LANGUAGES
+        if lang.bottleneck is not None
+    ]
+    if not hooked:
         return {}
-    try:
-        from audit_code.adapters.ocaml.phd import BOTTLENECK_RULES
-        from audit_code.adapters.ocaml.phd import run as ocaml_ast
-    except ModuleNotFoundError:
-        return {}  # grammar missing: the phd audit already reports the SKIP
+    detected = polyglot.detect(target)
     found: dict[str, list[dict]] = {"BOTTLE1": [], "BOTTLE2": []}
-    for f in ocaml_ast(target, files):
-        cid = BOTTLENECK_RULES.get(f.rule_id)
-        if cid:
-            found[cid].append({"file": f.file, "line": f.line, "msg": f.message})
+    for name, steps in hooked:
+        files = detected.get(name)
+        if files:
+            for cid, items in steps.static(target, files).items():
+                found[cid].extend(items)
     return found
 
 
@@ -139,21 +141,37 @@ def _bottleneck_quality_timing(target: Path) -> dict:
 
 
 def _has_python(target: Path) -> bool:
-    """Any auditable .py file under *target*?"""
+    """Any auditable file of the Python adapter's extensions under *target*?"""
+    from audit_code.adapters._registry import LANGUAGES
     from audit_code.core.audit_shared import should_audit
 
-    return any(should_audit(p, relative_to=target) for p in target.rglob("*.py"))
+    exts = [
+        ext
+        for lang in LANGUAGES
+        if lang.name == "python" and lang.adapter is not None
+        for ext in lang.adapter.extensions
+    ]
+    return any(
+        should_audit(p, relative_to=target)
+        for ext in exts
+        for p in target.rglob(f"*{ext}")
+    )
 
 
-def _bottleneck_ocaml_tests(target: Path) -> tuple[dict | None, str]:
-    """`bottle tests` on a dune project: rank what `dune test` spawned."""
-    try:
-        from audit_code.adapters.ocaml.runtime_profile import dune_test_timing
-    except ModuleNotFoundError:
-        return None, "SKIP: tree_sitter_ocaml not installed"
-    from audit_code.quality import _run
+def _bottleneck_test_timing(target: Path) -> tuple[dict | None, str, str] | None:
+    """`bottle tests` for the first language whose suite the project has.
 
-    return dune_test_timing(target, lambda c, cwd, t: _run(c, cwd, timeout=t))
+    Returns ``(data, note, title)``, or ``None`` when no language claims it.
+    """
+    from audit_code.adapters._registry import LANGUAGES
+
+    for lang in LANGUAGES:
+        if lang.bottleneck is None:
+            continue
+        got = lang.bottleneck.test_timing(target)
+        if got is not None:
+            return got[0], got[1], lang.bottleneck.timing_title
+    return None
 
 
 def _bottleneck_profile(target: Path, spec: str) -> tuple[dict | None, str]:
@@ -226,14 +244,16 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
     gate_timing: dict | None = None
     ml_timing: dict | None = None
     ml_note = ""
+    ml_title = ""
     if leftover and leftover[0] == "quality":
         gate_timing = _bottleneck_quality_timing(target)
     elif leftover:
-        is_dune = (target / "dune-project").exists()
-        if leftover[0] == "tests" and is_dune:
-            ml_timing, ml_note = _bottleneck_ocaml_tests(target)
-        # Python's scalene profile, unless this is a dune project with no Python
-        if not (is_dune and leftover[0] == "tests" and not _has_python(target)):
+        timed = _bottleneck_test_timing(target) if leftover[0] == "tests" else None
+        if timed is not None:
+            ml_timing, ml_note, ml_title = timed
+        # Python's scalene profile, unless another language's suite was timed
+        # and the project has no Python
+        if not (timed is not None and not _has_python(target)):
             profile, prof_note = _bottleneck_profile(target, leftover[0])
 
     out: list[str] = []
@@ -262,7 +282,7 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
             out.append("  no gates ran (nothing to time)")
     if ml_timing is not None or ml_note:
         out.append("=" * 74)
-        out.append("RUNTIME [PROFILE] dune test - slowest spawned commands")
+        out.append(f"RUNTIME [PROFILE] {ml_title}")
         out.append("=" * 74)
         if ml_note:
             out.append(f"  {ml_note}")

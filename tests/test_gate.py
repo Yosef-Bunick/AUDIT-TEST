@@ -9,6 +9,8 @@ module and the fixture's tests must kill them. The git-worktree orchestration
 import ast
 
 from audit_code import audit_gate as gate
+from audit_code.adapters._language import GateContext
+from audit_code.adapters.ocaml import gate as ocaml_gate
 
 # ── mutation engine: each bug class is found and applied ──
 
@@ -120,15 +122,19 @@ def test_g4_mutation_neutral_when_no_sites(tmp_path):
 # ── OCaml ladder: G0 tree-sitter syntax, G1 portable rules, G2 dune test ──
 
 
-def test_ocaml_syntax_gate(tmp_path, monkeypatch):
-    monkeypatch.setattr(gate, "ROOT", tmp_path)
+def _ctx(root, run=None):
+    return GateContext(root=root, run=run or gate._run, suite_timeout=60)
+
+
+def test_ocaml_syntax_gate(tmp_path):
+    ctx = _ctx(tmp_path)
     (tmp_path / "ok.ml").write_text("let x = 1\n", encoding="utf-8")
     (tmp_path / "bad.ml").write_text("let x = (1 +\n", encoding="utf-8")
     (tmp_path / "t.cppo.ml").write_text(
         "#ifdef X\nlet y = 2\n#endif\n", encoding="utf-8"
     )
-    assert gate._ocaml_syntax(["ok.ml", "t.cppo.ml"])[0] is True
-    ok, detail = gate._ocaml_syntax(["ok.ml", "bad.ml"])
+    assert ocaml_gate._ocaml_syntax(["ok.ml", "t.cppo.ml"], ctx)[0] is True
+    ok, detail = ocaml_gate._ocaml_syntax(["ok.ml", "bad.ml"], ctx)
     assert ok is False and detail.startswith("bad.ml:1")
 
 
@@ -136,29 +142,29 @@ def test_ocaml_static_counts_respect_severity(tmp_path):
     (tmp_path / "a.ml").write_text(
         "let f x = Obj.magic x\nlet g l = List.hd l\n", encoding="utf-8"
     )
-    high = gate._ocaml_static(tmp_path, "HIGH")
-    medium = gate._ocaml_static(tmp_path, "MEDIUM")
+    high = ocaml_gate._ocaml_static(tmp_path, "HIGH")
+    medium = ocaml_gate._ocaml_static(tmp_path, "MEDIUM")
     assert high["ocaml-phd"] == 1  # Obj.magic only
     assert medium["ocaml-phd"] >= 2  # + List.hd
 
 
 def test_dune_test_is_fail_closed(tmp_path, monkeypatch):
-    assert gate._dune_test(tmp_path)[0] is False  # no dune-project
+    assert ocaml_gate._dune_test(tmp_path, _ctx(tmp_path))[0] is False  # no dune
     (tmp_path / "dune-project").write_text("(lang dune 3.0)\n", encoding="utf-8")
-    monkeypatch.setattr(gate.shutil, "which", lambda _n: None)
-    ok, detail = gate._dune_test(tmp_path)
+    monkeypatch.setattr(ocaml_gate.shutil, "which", lambda _n: None)
+    ok, detail = ocaml_gate._dune_test(tmp_path, _ctx(tmp_path))
     assert ok is False and "not installed" in detail
-    monkeypatch.setattr(gate.shutil, "which", lambda _n: "dune")
+    monkeypatch.setattr(ocaml_gate.shutil, "which", lambda _n: "dune")
     seen = []
 
     def fake_run(cmd, cwd, timeout=300, env=None):
         seen.append(cmd)
         return (0 if len(seen) == 1 else 1), ""
 
-    monkeypatch.setattr(gate, "_run", fake_run)
-    assert gate._dune_test(tmp_path) == (True, "dune test passed")
+    ctx = _ctx(tmp_path, fake_run)
+    assert ocaml_gate._dune_test(tmp_path, ctx) == (True, "dune test passed")
     assert seen[0][:2] == ["dune", "test"]
-    assert gate._dune_test(tmp_path)[0] is False
+    assert ocaml_gate._dune_test(tmp_path, ctx)[0] is False
 
 
 def test_ocaml_gates_flag_new_high(tmp_path, monkeypatch):
@@ -166,16 +172,19 @@ def test_ocaml_gates_flag_new_high(tmp_path, monkeypatch):
     for d, body in ((shadow, "let f x = Obj.magic x\n"), (head, "let f x = x\n")):
         d.mkdir()
         (d / "a.ml").write_text(body, encoding="utf-8")
-    monkeypatch.setattr(gate, "_run", lambda *a, **k: (0, ""))  # git worktree no-op
-    monkeypatch.setattr(gate.subprocess, "run", lambda *a, **k: None)
-    monkeypatch.setattr(gate, "_dune_test", lambda s: (True, "dune test passed"))
+    monkeypatch.setattr(ocaml_gate.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(
+        ocaml_gate, "_dune_test", lambda s, c: (True, "dune test passed")
+    )
 
     class Args:
         no_static = False
         fast = True
         kill = 60
 
-    v, unproven = gate._run_ocaml_gates(shadow, {"a.ml": None}, Args, "HIGH")
+    v, unproven = ocaml_gate._run_ocaml_gates(
+        shadow, {"a.ml": None}, Args, "HIGH", _ctx(tmp_path, lambda *a, **k: (0, ""))
+    )
     assert v["G1 ocaml-static"] == (False, "ocaml-phd: 0->1")
     assert v["G2 dune-test"][0] is True
     # no dune / bisect here: G3 is named as unproven, never passed
@@ -188,20 +197,20 @@ def test_ocaml_g3_flags_changed_code_never_run(tmp_path):
         "let used x =\n  x + 1\nlet unused y =\n  y - 1\n", encoding="utf-8"
     )
     cov = {"lib.ml": {2: 5, 4: 0}}
-    ok, detail = gate._ocaml_g3(tmp_path, {"lib.ml": {2}}, cov)
+    ok, detail = ocaml_gate._ocaml_g3(tmp_path, {"lib.ml": {2}}, cov)
     assert ok is True
-    ok, detail = gate._ocaml_g3(tmp_path, {"lib.ml": {2, 4}}, cov)
+    ok, detail = ocaml_gate._ocaml_g3(tmp_path, {"lib.ml": {2, 4}}, cov)
     assert ok is False and "lib.ml:3 unused" in detail and "[4]" in detail
-    ok, detail = gate._ocaml_g3(tmp_path, {"lib.ml": None}, {})
+    ok, detail = ocaml_gate._ocaml_g3(tmp_path, {"lib.ml": None}, {})
     assert ok is False and "absent from coverage" in detail
 
 
 def test_ocaml_gate_ignores_dune_build_output():
     """Found by a live dune run: an un-ignored _build/ showed up as changed,
     so G0 parsed dune's binary .pp.ml copies and G3 chased build copies."""
-    assert gate._is_ml_source("lib/calc.ml")
-    assert gate._is_ml_source("lib/calc.mli")
-    assert not gate._is_ml_source("_build/default/lib/calc.pp.ml")
-    assert not gate._is_ml_source("_build/install/default/lib/calc/calc.ml")
-    assert not gate._is_ml_source("_opam/lib/foo/foo.ml")
-    assert not gate._is_ml_source("lib/calc.py")
+    assert ocaml_gate._is_ml_source("lib/calc.ml")
+    assert ocaml_gate._is_ml_source("lib/calc.mli")
+    assert not ocaml_gate._is_ml_source("_build/default/lib/calc.pp.ml")
+    assert not ocaml_gate._is_ml_source("_build/install/default/lib/calc/calc.ml")
+    assert not ocaml_gate._is_ml_source("_opam/lib/foo/foo.ml")
+    assert not ocaml_gate._is_ml_source("lib/calc.py")

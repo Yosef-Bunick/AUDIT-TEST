@@ -43,17 +43,11 @@ FLAT_ENGINES = (
 
 # (file relative to the package, language) — direct imports of a language.
 KNOWN_IMPORT_LEAKS = {
-    ("audit_gate.py", "ocaml"),  # phase 6: gate hooks
-    ("callgraph.py", "ocaml"),  # phase 6: call-graph loader hook
-    ("cli/commands/bottleneck.py", "ocaml"),  # phase 6: bottleneck hook
-    ("profiler.py", "ocaml"),  # phase 6: profile hook
     ("graph.py", "ocaml"),  # phase 7: OCaml import parser -> adapters/ocaml
 }
 
 # (file, extension literal) inside cli/ and engines/.
-KNOWN_EXTENSION_LEAKS = {
-    ("cli/commands/bottleneck.py", ".py"),  # phase 6: _has_python -> registry
-}
+KNOWN_EXTENSION_LEAKS: set[tuple[str, str]] = set()
 
 
 def _engine_files() -> list[Path]:
@@ -191,3 +185,48 @@ def test_language_tools_live_in_their_language_folder():
             assert hasattr(tool.module, "run"), tool.name
             names.append(tool.name)
     assert len(names) == len(set(names)), "a tool name is registered twice"
+
+
+_HOOKS = ("gate", "bottleneck", "load_callgraph", "parse_backtrace", "profile")
+
+
+def _hook_modules(lang: Language) -> set[str]:
+    """Modules that define a language's engine hooks."""
+    mods = set()
+    for name in _HOOKS:
+        hook = getattr(lang, name)
+        if hook is None:
+            continue
+        fns = (
+            [hook]
+            if callable(hook) and not hasattr(hook, "__dataclass_fields__")
+            else [v for v in vars(hook).values() if callable(v)]
+        )
+        mods |= {fn.__module__ for fn in fns}
+    return mods
+
+
+def test_hook_modules_load_without_tree_sitter():
+    """The registry imports every hook module at startup, so a missing
+    grammar must surface inside a hook (as a SKIP), never at import."""
+    checked = 0
+    for lang in LANGUAGES:
+        for mod in _hook_modules(lang):
+            assert mod.startswith(f"audit_code.adapters.{lang.name}."), mod
+            path = PKG.parent / (mod.replace(".", "/") + ".py")
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in tree.body:
+                names = (
+                    [a.name for a in node.names]
+                    if isinstance(node, ast.Import)
+                    else [node.module or ""] if isinstance(node, ast.ImportFrom) else []
+                )
+                assert not any(n.startswith("tree_sitter") for n in names), mod
+            checked += 1
+    assert checked, "no language registers an engine hook"
+
+
+def test_bottleneck_test_timing_needs_a_claiming_language(tmp_path):
+    from audit_code.cli.commands.bottleneck import _bottleneck_test_timing
+
+    assert _bottleneck_test_timing(tmp_path) is None  # no dune-project, no suite

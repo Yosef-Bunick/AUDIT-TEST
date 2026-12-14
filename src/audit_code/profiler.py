@@ -132,7 +132,8 @@ def profile_config_from(config: dict | None) -> ProfileConfig:
 def iter_source_files(root: Path) -> list[Path]:
     """Every auditable ``*.py`` under *root*, honouring the skip rules.
 
-    (OCaml sources are profiled separately — see ``_profile_ocaml``.)"""
+    (Other languages are profiled through their registry hook — see
+    ``_profile_languages``.)"""
     return [
         p
         for p in root.rglob("*.py")
@@ -342,49 +343,48 @@ def profile_project(
         acc.add_capability_hits(text.lower())
         _scan_markers(acc, text)
 
-    _profile_ocaml(acc, root, enc)
+    _profile_languages(acc, root, enc)
     return _build_report(acc)
 
 
-def _profile_ocaml(acc: _Accumulator, root: Path, enc: str) -> None:
-    """Fold every OCaml ``.ml`` into *acc* via the tree-sitter walk, so
-    ``profile`` / ``compare`` size OCaml projects like Python ones."""
+def _profile_languages(acc: _Accumulator, root: Path, enc: str) -> None:
+    """Fold every other language with a ``profile`` hook into *acc* (OCaml's
+    tree-sitter walk today), so ``profile`` / ``compare`` size those projects
+    like Python ones."""
+    from audit_code.adapters._registry import LANGUAGES
     from audit_code.engines.polyglot import engine as polyglot
 
-    files = [p for p in polyglot.detect(root).get("ocaml", []) if p.suffix == ".ml"]
-    if not files:
+    hooked = [(lang.name, lang.profile) for lang in LANGUAGES if lang.profile]
+    if not hooked:
         return
-    try:
-        from audit_code.adapters.ocaml.profile import profile_file
-    except ModuleNotFoundError:  # grammar missing: count, don't guess
-        acc.files_skipped += len(files)
+    detected = polyglot.detect(root)
+    for name, profile in hooked:
+        files = detected.get(name, [])
+        if files:
+            for item in profile(root, files, enc, acc.cfg.heavy_libs, _read_source):
+                _fold_profile(acc, item)
+
+
+def _fold_profile(acc: _Accumulator, item: tuple[str, dict] | None) -> None:
+    """Add one hook-profiled file to *acc*; ``None`` is a skipped file."""
+    if item is None:
+        acc.files_skipped += 1
         return
-    for path in files:
-        text = _read_source(path, enc)
-        if text is None:
-            acc.files_skipped += 1
-            continue
-        mli_path = path.with_suffix(".mli")
-        mli = _read_source(mli_path, enc) if mli_path.exists() else None
-        try:
-            rel_path = str(path.relative_to(root))
-        except ValueError:
-            rel_path = path.name
-        r = profile_file(text.encode("utf-8"), rel_path, mli, acc.cfg.heavy_libs)
-        acc.files_scanned += 1
-        acc.loc += len(text.splitlines())
-        acc.parse_seconds += r["parse_seconds"]
-        acc.total_functions += r["functions"]
-        acc.loops += r["loops"]
-        acc.compute_ops += r["compute_ops"]
-        acc.imports |= r["imports"]
-        acc.public_functions.extend(r["public"])
-        for fn in r["public"]:
-            acc.classify_stage(fn["name"])
-        for name, fns in r["modules"].items():
-            acc.classes[name] = fns
-        acc.add_capability_hits(text.lower())
-        _scan_markers(acc, text)
+    text, r = item
+    acc.files_scanned += 1
+    acc.loc += len(text.splitlines())
+    acc.parse_seconds += r["parse_seconds"]
+    acc.total_functions += r["functions"]
+    acc.loops += r["loops"]
+    acc.compute_ops += r["compute_ops"]
+    acc.imports |= r["imports"]
+    acc.public_functions.extend(r["public"])
+    for fn in r["public"]:
+        acc.classify_stage(fn["name"])
+    for name, fns in r["modules"].items():
+        acc.classes[name] = fns
+    acc.add_capability_hits(text.lower())
+    _scan_markers(acc, text)
 
 
 def _normalize_skip(skip) -> set[str]:

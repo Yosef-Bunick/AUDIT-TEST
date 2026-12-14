@@ -12,10 +12,60 @@ language does not support is ``None``.
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 from audit_code.adapters.base import LanguageAdapter
 from audit_code.engines.polyglot.types import LangSpec
+
+# (passed, detail) — one gate's verdict line.
+Verdict = tuple[bool, str]
+
+
+@dataclass(frozen=True)
+class GateContext:
+    """What the gate engine lends a language's gate steps.
+
+    ``root`` is the repository being judged; ``run(cmd, cwd, timeout, env)``
+    returns ``(returncode, output)``; ``suite_timeout`` bounds a test run.
+    """
+
+    root: Path
+    run: Callable[..., tuple[int, str]]
+    suite_timeout: int
+
+
+@dataclass(frozen=True)
+class GateSteps:
+    """A language's rungs of the gate ladder; the engine keeps the verdict.
+
+    ``is_source(rel)`` picks the changed files this language judges.
+    ``syntax(changed, ctx)`` is G0. ``run(shadow, changed, args, severity, ctx)``
+    runs the remaining gates and returns ``(verdicts, unproven)``, where
+    ``unproven`` names what could not be checked — never counted as a pass.
+    """
+
+    label: str
+    is_source: Callable[[str], bool]
+    syntax: Callable[[list[str], GateContext], Verdict]
+    run: Callable[
+        [Path, dict, Any, str | None, GateContext], tuple[dict[str, Verdict], list]
+    ]
+
+
+@dataclass(frozen=True)
+class BottleneckSteps:
+    """A language's part of ``bottle``.
+
+    ``static(target, files)`` returns ``{"BOTTLE1": [...], "BOTTLE2": [...]}``
+    items. ``test_timing(target)`` returns ``(data, note)`` for ``bottle
+    tests``, or ``None`` when the project has no suite of this language.
+    """
+
+    static: Callable[[Path, list[Path]], dict[str, list[dict]]]
+    test_timing: Callable[[Path], tuple[dict | None, str] | None]
+    timing_title: str
 
 
 @dataclass(frozen=True)
@@ -39,6 +89,14 @@ class Language:
     the same language (``typescript``); ``load_ast`` imports the language's
     tree-sitter rule pack on demand and returns its ``run(root, files)``;
     ``tools`` are the external tools run when the language is detected.
+
+    ``gate`` and ``bottleneck`` are the language's steps in those commands.
+    ``load_callgraph`` imports, on demand, ``load(graph, files, Node, Mod)``
+    that adds the language's definitions to a call graph. ``parse_backtrace``
+    reads the language's runtime backtrace into ``(file, line, func)`` frames,
+    outermost first. ``profile(root, files, encoding, heavy_libs, read)``
+    returns one ``(text, stats)`` per profiled file, ``None`` for a file it
+    had to skip.
     """
 
     name: str
@@ -47,6 +105,11 @@ class Language:
     aliases: tuple[str, ...] = ()
     load_ast: Callable[[], Callable] | None = None
     tools: tuple[Tool, ...] = ()
+    gate: GateSteps | None = None
+    bottleneck: BottleneckSteps | None = None
+    load_callgraph: Callable[[], Callable] | None = None
+    parse_backtrace: Callable[[str], list[tuple[str, int, str]]] | None = None
+    profile: Callable[..., list[tuple[str, dict] | None]] | None = None
 
     def __post_init__(self) -> None:
         for kind, got in (

@@ -47,6 +47,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from audit_code.adapters._language import GateContext
+from audit_code.adapters._registry import LANGUAGES
 from audit_code.audit_config import (
     MAX_MUTANTS,
     MIN_BODY_LINES,
@@ -56,7 +58,6 @@ from audit_code.audit_config import (
 from audit_code.audit_quality import _def_spans  # noqa: E402
 from audit_code.core.audit_shared import (
     EXCLUDE_DIRS,
-    configured_encoding,
     force_utf8_streams,
 )
 from audit_code.core.paths import project_root
@@ -458,162 +459,14 @@ def _run_g2_g3(shadow, changed, verdicts):  # audit: ok (gate orchestrator)
     return defs
 
 
-# ── OCaml ───────────────────────────────────────────────────────────────────
-# The same ladder where a toolchain-free equivalent exists: G0 via the
-# tree-sitter grammar, G1 via the portable OCaml rules (wiring/phd/runtime,
-# incl. the AST pass) at HEAD vs with-changes, G2 via `dune test`, G3 via
-# bisect_ppx coverage when the project opts in with
-# (instrumentation (backend bisect_ppx)). There is no OCaml G4 (mutation).
-# Whatever cannot run is reported as NOT proven — never counted as a pass.
-
-_ML_EXT = (".ml", ".mli")
-
-
-def _is_ml_source(rel: str) -> bool:
-    """An OCaml source file — not a copy in dune's _build/ or a local _opam/
-    switch, which show up as untracked when a project does not ignore them."""
-    from audit_code.core.config import ADAPTER_EXCLUDE_DIRS
-
-    return rel.endswith(_ML_EXT) and not any(
-        part in ADAPTER_EXCLUDE_DIRS for part in Path(rel).parts
-    )
-
-
-_SEV_ORDER = {"HIGH": 3, "MEDIUM": 2, "INFO": 1}
-
-
-def _ocaml_syntax(ml_changed: list[str]) -> tuple[bool, str]:
-    """G0 for OCaml: every changed .ml/.mli must parse (cppo sources skipped)."""
-    try:
-        from audit_code.adapters.ocaml.phd import parse_errors
-    except ModuleNotFoundError:
-        return False, "tree_sitter_ocaml not installed — cannot check (fail-closed)"
-    paths = [ROOT / r for r in ml_changed if (ROOT / r).exists()]
-    errors = [
-        f"{p.relative_to(ROOT).as_posix()}:{line} {msg}"
-        for p, line, msg in parse_errors(paths, configured_encoding(ROOT))
+def _gate_extensions() -> list[str]:
+    """Extensions of every language with gate steps, for the 'nothing' note."""
+    return [
+        ext
+        for lang in LANGUAGES
+        if lang.gate is not None and lang.adapter is not None
+        for ext in lang.adapter.extensions
     ]
-    if errors:
-        return False, "; ".join(errors[:5])
-    return True, f"all {len(paths)} changed OCaml file(s) parse"
-
-
-def _ocaml_static(tree: Path, severity: str | None) -> dict | None:
-    """{kind: count} of OCaml findings at/above *severity*; None = crashed."""
-    from audit_code.engines.polyglot import engine as polyglot
-
-    floor = _SEV_ORDER.get(severity or "INFO", 1)
-    files = polyglot.detect(tree).get("ocaml", [])
-    counts = {}
-    try:
-        for kind in ("wiring", "phd", "runtime"):
-            res = polyglot.run(kind, tree, "ocaml", files)
-            counts[f"ocaml-{kind}"] = sum(
-                _SEV_ORDER.get(getattr(f.severity, "value", f.severity), 0) >= floor
-                for f in res.findings
-            )
-    except Exception as exc:  # audit: ok (fail-closed: crash = gate failure)
-        print(f"  ocaml static audit crashed: {exc!r}")
-        return None
-    return counts
-
-
-def _dune_test(shadow: Path) -> tuple[bool, str]:
-    """G2 for OCaml. No dune / no dune-project = the suite cannot run, which
-    is a failure (fail-closed), never a pass."""
-    if not (shadow / "dune-project").exists():
-        return False, "no dune-project — OCaml suite cannot run (fail-closed)"
-    if not shutil.which("dune"):
-        return False, "dune not installed — OCaml suite cannot run (fail-closed)"
-    rc, _out = _run(["dune", "test", "--root", "."], shadow, timeout=SUITE_TIMEOUT)
-    if rc == 0:
-        return True, "dune test passed"
-    return False, f"dune test failed (exit {rc}) - run `dune test` for detail"
-
-
-def _ocaml_g3(shadow: Path, ml_src: dict, cov: dict) -> tuple[bool, str]:
-    """Every changed function / line in non-test .ml must run under the suite."""
-    from audit_code.adapters.ocaml.coverage import uncovered
-
-    funcs, dead, absent = uncovered(shadow, cov, ml_src)
-    if not funcs and not dead and not absent:
-        return True, "all changed OCaml functions + lines execute under dune test"
-    parts = []
-    if funcs:
-        parts.append(
-            f"{len(funcs)} changed function(s) NEVER run: "
-            + "; ".join(f"{r}:{ln} {n}" for r, ln, n in funcs[:5])
-        )
-    parts += [
-        f"{r}: {len(ls)} changed line(s) never run {ls[:4]}" for r, ls in dead.items()
-    ]
-    parts += [f"{r}: absent from coverage (not instrumented?)" for r in absent]
-    return False, " | ".join(parts[:5])
-
-
-def _run_ocaml_gates(
-    shadow: Path, changed: dict, args, severity: str | None
-) -> tuple[dict, list[str]]:
-    """G1 static regression, G2 `dune test`, G3 coverage — OCaml.
-
-    Returns (verdicts, unproven): what could not be checked at all, which the
-    final verdict must name instead of implying it was proven."""
-    from audit_code.adapters.ocaml.coverage import collect, is_test_file
-
-    verdicts: dict = {}
-    unproven: list[str] = []
-    if args.no_static:
-        verdicts["G1 ocaml-static"] = (True, "skipped (--no-static)")
-    else:
-        print("G1: OCaml static audits at HEAD vs with-changes ...")
-        head = shadow.parent / "head_ml"
-        _run(["git", "worktree", "add", "--detach", str(head), "HEAD"], ROOT, 120)
-        try:
-            base = _ocaml_static(head, severity) or {}
-        finally:
-            subprocess.run(
-                ["git", "worktree", "remove", "--force", str(head)],
-                cwd=str(ROOT),
-                capture_output=True,
-                timeout=60,
-            )
-        now = _ocaml_static(shadow, severity)
-        if now is None:
-            verdicts["G1 ocaml-static"] = (False, "OCaml audit CRASHED — fail-closed")
-        else:
-            worse = {
-                k: (base.get(k, 0), n) for k, n in now.items() if n > base.get(k, 0)
-            }
-            label = (severity or "INFO") + "+"
-            verdicts["G1 ocaml-static"] = (
-                not worse,
-                (
-                    f"no new {label} OCaml findings"
-                    if not worse
-                    else ", ".join(f"{k}: {b}->{n}" for k, (b, n) in worse.items())
-                ),
-            )
-    print("G2: dune test in shadow worktree ...")
-    verdicts["G2 dune-test"] = _dune_test(shadow)
-    ml_src = {
-        rel: lines
-        for rel, lines in changed.items()
-        if rel.endswith(".ml") and _is_ml_source(rel) and not is_test_file(rel)
-    }
-    if not ml_src:
-        return verdicts, unproven
-    if not verdicts["G2 dune-test"][0]:
-        unproven.append("G3/G4 (need a green `dune test` first)")
-        return verdicts, unproven
-    print("G3: changed OCaml code under bisect_ppx coverage ...")
-    cov, why = collect(shadow, lambda c, cwd, t, e: _run(c, cwd, t, e), SUITE_TIMEOUT)
-    if cov is None:
-        unproven.append(f"G3 execution proof ({why})")
-    else:
-        verdicts["G3 ocaml-execution"] = _ocaml_g3(shadow, ml_src, cov)
-    if not args.fast:
-        unproven.append("G4 mutation testing (not available for OCaml)")
-    return verdicts, unproven
 
 
 def _run_gates(  # audit: ok (gate orchestrator)
@@ -706,19 +559,32 @@ def main():  # audit: ok (CLI entry point)
 
     changed, deleted = _changed_files()
     py_changed = [p for p in changed if p.endswith(".py")]
-    ml_changed = [p for p in changed if _is_ml_source(p)]
-    if not py_changed and not ml_changed and not deleted:
-        print(
-            "GATE: nothing to judge - working tree has no .py/.ml/.mli changes vs HEAD"
-        )
+    # Other languages judge their own files through their registry gate steps.
+    lang_changed = [
+        (lang, [p for p in changed if lang.gate.is_source(p)])
+        for lang in LANGUAGES
+        if lang.gate is not None
+    ]
+    lang_changed = [(lang, files) for lang, files in lang_changed if files]
+    if not py_changed and not lang_changed and not deleted:
+        exts = "/".join([".py", *_gate_extensions()])
+        print(f"GATE: nothing to judge - working tree has no {exts} changes vs HEAD")
         sys.exit(2)
     # Python's gates run for Python changes (and deletions, as before); a
-    # change that only touches OCaml runs only the OCaml ladder.
-    python_gates = bool(py_changed) or not ml_changed
-    print(
-        f"judging {len(py_changed)} changed .py file(s), {len(ml_changed)} "
-        f"changed .ml/.mli file(s), {len(deleted)} deleted\n"
+    # change that only touches other languages runs only their ladders.
+    python_gates = bool(py_changed) or not lang_changed
+    n_changed = {lang.name: len(files) for lang, files in lang_changed}
+    counts = "".join(
+        f"{n_changed.get(lang.name, 0)} changed "
+        f"{'/'.join(lang.adapter.extensions)} file(s), "
+        for lang in LANGUAGES
+        if lang.gate is not None and lang.adapter is not None
     )
+    print(
+        f"judging {len(py_changed)} changed .py file(s), {counts}"
+        f"{len(deleted)} deleted\n"
+    )
+    ctx = GateContext(root=ROOT, run=_run, suite_timeout=SUITE_TIMEOUT)
 
     verdicts = {}
     # G0: every changed file must PARSE. AST-based checks silently skip
@@ -742,19 +608,28 @@ def main():  # audit: ok (CLI entry point)
                 else "; ".join(syntax_errors[:5])
             ),
         )
-    if ml_changed:
-        verdicts["G0 ocaml-syntax"] = _ocaml_syntax(ml_changed)
-    if syntax_errors or not verdicts.get("G0 ocaml-syntax", (True,))[0]:
+    lang_g0 = []
+    for lang, files in lang_changed:
+        name = f"G0 {lang.name}-syntax"
+        verdicts[name] = lang.gate.syntax(files, ctx)
+        lang_g0.append(verdicts[name][0])
+    if syntax_errors or not all(lang_g0):
         print("G0 FAILED - changed files do not parse; later gates would be blind")
     shadow = _make_shadow(changed, deleted)
     unproven: list[str] = []
-    if ml_changed:
-        try:
-            ml_verdicts, unproven = _run_ocaml_gates(shadow, changed, args, severity)
-            verdicts.update(ml_verdicts)
-        except Exception:
-            _drop_shadow(shadow)
-            raise
+    unproven_labels: list[str] = []
+    try:
+        for lang, _files in lang_changed:
+            lang_verdicts, lang_unproven = lang.gate.run(
+                shadow, changed, args, severity, ctx
+            )
+            verdicts.update(lang_verdicts)
+            unproven += lang_unproven
+            if lang_unproven:
+                unproven_labels.append(lang.gate.label)
+    except Exception:
+        _drop_shadow(shadow)
+        raise
     if python_gates:
         verdicts.update(_run_gates(shadow, changed, args, severity))
     else:
@@ -771,10 +646,11 @@ def main():  # audit: ok (CLI entry point)
     if not ok_all:
         print("FAIL - fix the gates above before trusting this change.")
     elif unproven:
-        print("PASS on every gate that ran - but NOT proven for OCaml:")
+        labels = " / ".join(unproven_labels)
+        print(f"PASS on every gate that ran - but NOT proven for {labels}:")
         for item in unproven:
             print(f"  - {item}")
-        print("Review the tests for the changed OCaml code by hand.")
+        print(f"Review the tests for the changed {labels} code by hand.")
     else:
         print("PASS - change is statically clean, suite-green, EXECUTED by tests,")
         print("and the tests DETECT injected bugs in the changed lines.")
