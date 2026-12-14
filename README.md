@@ -103,7 +103,7 @@ audit-test -s "s q"            # skip whats in next value "suite + quality"
 
 ### Investigation tools
 
-Beyond the audit itself, four commands for digging into a codebase:
+Beyond the audit itself, five commands for digging into a codebase:
 
 | Command | Answers | Example |
 |---|---|---|
@@ -111,6 +111,7 @@ Beyond the audit itself, four commands for digging into a codebase:
 | [`graph`](#dependency-graph) | Which modules import this one, and what does it import? | `audit-test graph cli.py +3 -2` |
 | [`deadcode`](#dead-symbol-triage) | Of the code nothing uses, which parts actually matter? | `audit-test deadcode` |
 | [`bottleneck`](#bottleneck-finder) | What's slow — blocking calls in async code, CPU/memory hot spots? | `audit-test bottle tests` |
+| [`prune`](#prune) | For this command and these outputs, which code did the work? | `audit-test prune --goal "out/*.png" -- python main.py` |
 
 ### Quick keys
 
@@ -177,6 +178,7 @@ All forms work — bare words, `-short`, or `--long`:
 | `lint` `l` | | `--lint` | ruff lint |
 | `black` `b` | | `--black` | black format |
 | `deps` `d` | | `--deps` | dependency scanner |
+| `req` | | `--req` | write `.requirements` (deps prints only by default) |
 | **Security integrations** |
 | `semgrep` | | `--semgrep` | semgrep (structural) |
 | `bandit` | | `--bandit` | bandit (Python security) |
@@ -266,6 +268,8 @@ audit-test gate               # judge working-tree diff vs HEAD
 audit-test gate high           # block on new HIGH findings (default)
 audit-test gate medium         # block on new HIGH+MEDIUM
 audit-test gate fast           # skip mutation (G4)
+audit-test gate --no-static    # skip the static baseline diff (G1)
+audit-test gate --kill 80      # required mutant kill % (default 60)
 audit-test gate -p <dir>      # gate a specific project
 ```
 
@@ -418,10 +422,13 @@ audit-test callgraph --callers Engine.step        # who calls it (depth 3; --dep
 audit-test callgraph --callees pkg/core.py:120    # what the def spanning that line calls
 audit-test callgraph --subgraph a.f,b.g,C.m       # these nodes + edges between them
 audit-test callgraph --rank                       # top nodes by PageRank
+audit-test callgraph --rank --top 20              # more results (default 10)
+audit-test callgraph --guess                      # + L3 name-based edges for obj.m()
 audit-test callgraph --from-traceback tb.txt --issue issue.txt   # ranked suspects
 audit-test callgraph --from-symbols parse,Engine.step            # same, no traceback
 audit-test callgraph --issue issue.txt            # same, starting from names the issue mentions
 audit-test callgraph --json                       # node-link JSON (nodes carry file/lines/text)
+audit-test callgraph --json --no-text             # same, without node source text
 ```
 
 `--from-traceback` reads a Python traceback or pytest's own failure report
@@ -475,6 +482,7 @@ audit-test bottleneck                 # same command
 audit-test B                          # same command
 audit-test bottle tests               # + scalene profile of the pytest suite
 audit-test bottle app.py              # + scalene profile of a script
+audit-test bottle quality             # per-gate timing of `audit-test --quality`
 audit-test bottle -p <dir>            # another project
 audit-test bottle --json out.json     # machine-readable findings
 ```
@@ -487,6 +495,23 @@ scalene needed (dune 3.22+'s csexp trace is converted with `dune trace cat`).
 
 The runtime profile needs `pip install scalene` and reports the top-15 lines
 by CPU % / peak memory. Exit code is 1 when any BOTTLE2 (HIGH) finding exists.
+
+### Prune
+
+`deadcode` asks "does anything use this?". `prune` asks "for **this** command
+and **these** output files, which code did the work?" — it runs the command,
+records what executed and which files were written, and slices back from the
+goal outputs (draft; Python only):
+
+```powershell
+audit-test prune --goal "out/*.png" -- python main.py render   # keep/cut report
+audit-test prune -g "out/*.png" --lines -- python main.py      # + cuttable line ranges
+audit-test prune ... --save-trace run.json                     # keep the recording
+audit-test prune --trace run.json -g "out/a.png"               # re-slice it, no rerun
+audit-test prune ... --json prune.json                         # machine-readable
+```
+
+How it works and its limits: [docs/prune.md](docs/prune.md).
 
 ### Speed
 
@@ -557,7 +582,7 @@ language registry) is described in [docs/architecture.md](docs/architecture.md).
 
 ## Languages
 
-Auto-detects **21 languages** through 19 adapters (marker files or source
+Auto-detects **22 languages** through 20 adapters (marker files or source
 files anywhere in the tree, root included). Python runs the full five-audit
 stack. Every other language gets a **real** syntax check, its native test
 suite, **and a wiring/phd/runtime pass** — and when a required toolchain is

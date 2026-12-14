@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.2.0 (current)
+## 1.2.1 (current)
+
+### Changed
+- README: documents `prune` and the flags it was missing (`gate --kill`,
+  `gate --no-static`, `callgraph --guess/--top/--no-text`, `bottle quality`,
+  `req`); language and adapter counts include OCaml (22 languages, 20
+  adapters).
+
+## 1.2.0
 
 ### Changed
 - Source reorganised into one folder per language plus shared engines; see
