@@ -234,7 +234,7 @@ import utils                  # D3: should be `from pkg import utils` or `import
 **Fix**: use fully-qualified dotted imports.
 
 ### D4 — hardcoded model strings [MEDIUM]
-Literal model name strings (`"deepseek-v4-pro"`, `"claude-sonnet-4"`) outside config-layer files (`providers.py`, `tracker.py`, `settings.py`). Hardcoded model names across multiple files are a drift hazard — change the model in one place, forget the others.
+Literal model name strings (`"deepseek-v4-pro"`, `"gemini-2.5-pro"`) outside config-layer files (`providers.py`, `tracker.py`, `settings.py`). Hardcoded model names across multiple files are a drift hazard — change the model in one place, forget the others.
 **Fix**: reference model by config key, not by literal string.
 
 ### D5 — scattered env reads [MEDIUM]

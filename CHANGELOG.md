@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.3.0 (current)
+## 1.2.4 (current)
 
 ### Added
 - `a-`: a short fourth command name, identical to `audit-test`.
@@ -10,6 +10,10 @@
   did not exist on PyPI).
 - Removed leftover repo files (an empty Scalene profile, a finished
   to-do list, an unrelated example config).
+- Removed references to other agent tools from the roadmap, docs and code
+  comments; dropped two hardcoded names that belonged to one private project
+  (`agents.hermes` in the wiring stdout check, `.hermes` in the `deps` skip
+  list).
 
 ## 1.2.3
 

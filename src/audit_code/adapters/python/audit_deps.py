@@ -308,7 +308,6 @@ def _collect_imports() -> dict[str, list[str]]:
         "graphify-out",
         "dist",
         "build",
-        ".hermes",
         ".mypy_cache",
         ".pytest_cache",
         ".tox",
