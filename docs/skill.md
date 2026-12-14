@@ -35,6 +35,9 @@
 | Profile project | `audit-test profile` | |
 | Compare projects | `audit-test compare -p <root> --audit` | |
 | Dead-symbol triage | `audit-test deadcode` | |
+| Call graph / suspects | `audit-test callgraph --from-traceback tb.txt` | debugging |
+| Bottlenecks | `audit-test bottle` (`bottle tests` profiles the suite) | |
+| What a command needs | `audit-test prune --goal "out/*.png" -- python main.py` | |
 | Focus group | `audit-test focus add fast a.py b.py` → `audit-test focus fast` | |
 | Skip patterns | `audit-test ignore add generated/` | |
 | MegaLinter sweep | `audit-test megalinter` (opt-in, slow) | |
@@ -77,7 +80,7 @@ C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindin
 - PyPI: push `v*` tag, version must match pyproject.toml + `__init__.py`
 
 ### Coverage (v0.5.0)
-- 21 languages / 19 adapters; Python runs the full five-audit stack
+- 22 languages / 20 adapters; Python runs the full five-audit stack
 - Python phd: 60+ `ast` rules (incl. SEC8 MongoDB, AUTH1 FastAPI, LANG1 temp,
   BOTTLE1 await-in-loop, BOTTLE2 sync-in-async); polyglot: 80+ phd + 32 runtime
   regex rules (incl. K8s/YAML, Mongo injection, T-SQL exec)
