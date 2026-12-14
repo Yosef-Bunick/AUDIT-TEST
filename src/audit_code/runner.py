@@ -38,25 +38,7 @@ from audit_code.profiles import load as profile_load
 # Native linters keyed by the adapter language that triggers them. Dispatched
 # only when that language is actually detected (or the linter is named
 # explicitly) — running eslint on a Python-only repo is noise, not coverage.
-LANGUAGE_LINTERS: dict[str, list[tuple[str, str]]] = {
-    "javascript": [("eslint", "ESLint"), ("prettier", "Prettier")],
-    "java": [("checkstyle", "Checkstyle"), ("pmd", "PMD")],
-    "go": [("go-vet", "go vet"), ("golangci-lint", "golangci-lint")],
-    "rust": [("clippy", "cargo clippy"), ("rustfmt", "rustfmt")],
-    "csharp": [("dotnet-format", "dotnet format")],
-    "cpp": [("clang-tidy", "clang-tidy"), ("cppcheck", "cppcheck")],
-    "html": [("htmlhint", "HTMLHint"), ("stylelint", "Stylelint")],
-    "php": [("phpstan", "PHPStan")],
-    "ruby": [("rubocop", "RuboCop")],
-    "swift": [("swiftlint", "SwiftLint")],
-    "kotlin": [("detekt", "detekt")],
-    "dart": [("dart-analyze", "dart analyze")],
-    "scala": [("scalafix", "Scalafix")],
-    "elixir": [("credo", "Credo")],
-    "zig": [("zig-fmt", "zig fmt")],
-    "lua": [("luacheck", "Luacheck")],
-    "haskell": [("hlint", "HLint")],
-}
+LANGUAGE_LINTERS: dict[str, list[tuple[str, str]]] = {}
 # Languages that declare their tools in the registry (adapters/<lang>/tools/).
 for _lang in LANGUAGES:
     if _lang.tools:
