@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.2.1 (current)
+## 1.2.2 (current)
+
+### Changed
+- Removed the unused `audit_code/init.py` stub (it carried a stale
+  `0.3.2` version).
+- The self-audit (wiring, phd, quality) is fully clean: 0 HIGH, with
+  `black>=26.10.1` installed.
+
+## 1.2.1
 
 ### Changed
 - README: documents `prune` and the flags it was missing (`gate --kill`,
