@@ -1,14 +1,28 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "audit-test"
-version = "1.2.2"
-description = "Polyglot code auditor that checks code quality and whether your tests actually catch bugs — wiring, static analysis, test-suite health, execution coverage and mutation gates across 21 languages, in one fail-closed verdict"
+version = "1.2.3"
+description = "Polyglot code auditor that checks code quality and whether your tests actually catch bugs — wiring, static analysis, syntax and test-suite checks across 22 languages, plus execution-coverage (Python, OCaml) and mutation (Python) gates, in one fail-closed verdict"
 requires-python = ">=3.10"
-license = {text = "CC BY-NC-ND 4.0"}
+license = "CC-BY-NC-ND-4.0"
+license-files = ["LICENSE", "LICENSES.md"]
 readme = "README.md"
+authors = [{name = "Yosef Bunick"}]
+keywords = ["audit", "static-analysis", "linter", "testing", "mutation-testing",
+            "code-quality", "dead-code", "security", "polyglot", "tree-sitter"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Software Development :: Testing",
+]
 
 # Lightweight, pure-Python linters the Python audit stack leans on. Installed
 # automatically so `pip install audit-test` "just works" on a Python project.
@@ -34,6 +48,13 @@ dependencies = [
     "tree-sitter-cpp>=0.23",
     "tree-sitter-ocaml>=0.24",
 ]
+
+[project.urls]
+Homepage = "https://github.com/Yosef-Bunick/AUDIT-TEST"
+Repository = "https://github.com/Yosef-Bunick/AUDIT-TEST"
+Issues = "https://github.com/Yosef-Bunick/AUDIT-TEST/issues"
+Changelog = "https://github.com/Yosef-Bunick/AUDIT-TEST/blob/main/CHANGELOG.md"
+Documentation = "https://github.com/Yosef-Bunick/AUDIT-TEST/tree/main/docs"
 
 [project.optional-dependencies]
 # `pip install audit-test[all]` adds the heavier / niche scanners.

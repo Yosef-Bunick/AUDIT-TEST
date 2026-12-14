@@ -1,6 +1,14 @@
 # Changelog
 
-## 1.2.2 (current)
+## 1.2.3 (current)
+
+### Changed
+- PyPI metadata: author, project links, classifiers and keywords; the
+  summary counts 22 languages and says which ones get the
+  execution-coverage (Python, OCaml) and mutation (Python) gates. License declared as the SPDX expression
+  `CC-BY-NC-ND-4.0` (setuptools>=77).
+
+## 1.2.2
 
 ### Changed
 - Removed the unused `audit_code/init.py` stub (it carried a stale
