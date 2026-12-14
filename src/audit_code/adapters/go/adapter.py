@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from audit_code.adapters.base import LanguageAdapter, run_tool, which
-from audit_code.models import Severity
+from audit_code.core.models import Severity
 
 _ERR = re.compile(r"^(.*?\.go):(\d+):(\d+):\s*(.*)$")
 

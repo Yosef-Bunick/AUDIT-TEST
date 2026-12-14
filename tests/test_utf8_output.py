@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 
-from audit_code import audit_shared as sh
+from audit_code.core import audit_shared as sh
 
 RABBIT = "\N{RABBIT}"  # U+1F407 — the banner glyph; not encodable in cp1252
 

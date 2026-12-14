@@ -7,7 +7,7 @@ import tree_sitter_swift as tssw
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 _SW_LANG = Language(tssw.language())
 _PARSER = ts.Parser(_SW_LANG)

@@ -105,7 +105,7 @@ C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindin
 - **pytest without `-p no:logfire` fails at collection** — broken plugin
 - **`os.walk(Path(...))` silent no-op** — use `os.walk(os.fspath(root))`
 - **File discovery** — `rglob("*.py")` + `should_audit()` + `SKIP_PARTS` from
-  `audit_shared.py`; never hand-roll a skip list
+  `core/audit_shared.py`; never hand-roll a skip list
 - **Encoding** — read via `configured_encoding(root)` + `errors="replace"`
 - **No domain hardcoding** — vocab lives in `audit-code.toml` (`[profile]`)
 - **Remove ALL traces when deleting features** — grep for the name

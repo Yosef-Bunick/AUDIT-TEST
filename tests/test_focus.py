@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from audit_code import audit_shared as sh
-from audit_code import quality as q
-from audit_code.audit_shared import Group
+from audit_code.adapters.python import quality as q
+from audit_code.core import audit_shared as sh
+from audit_code.core.audit_shared import Group
 
 
 def _register(monkeypatch, name, files):

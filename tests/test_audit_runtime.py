@@ -7,7 +7,7 @@ that the code imports. `main` is run end-to-end against a tmp fixture ROOT.
 
 import ast
 
-from audit_code import audit_runtime as art
+from audit_code.adapters.python import audit_runtime as art
 
 
 def _trees(monkeypatch, tmp_path, files: dict[str, str]):

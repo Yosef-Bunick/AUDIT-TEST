@@ -11,9 +11,14 @@ import sys
 
 import pytest
 
-from audit_code import cli, quality
-from audit_code.models import EXIT_FAIL, EXIT_PASS
-from audit_code.project import find_target_root
+from audit_code.adapters.python import quality
+from audit_code.cli import args as cli_args
+from audit_code.cli import audit as cli_audit
+from audit_code.cli import dispatch as cli_dispatch
+from audit_code.cli.commands import gate as cmd_gate
+from audit_code.cli.commands import graph as cmd_graph
+from audit_code.core.models import EXIT_FAIL, EXIT_PASS
+from audit_code.core.project import find_target_root
 
 
 def _args(**overrides) -> argparse.Namespace:
@@ -79,18 +84,18 @@ def _no_external_tools(monkeypatch):
 def test_run_audit_broken_project_exits_fail(tmp_path, monkeypatch, capsys):
     _no_external_tools(monkeypatch)
     (tmp_path / "broken.py").write_text("def f(:\n", encoding="utf-8")
-    assert cli.run_audit(_args(path=str(tmp_path))) == EXIT_FAIL
+    assert cli_audit.run_audit(_args(path=str(tmp_path))) == EXIT_FAIL
 
 
 def test_run_audit_clean_project_exits_pass(tmp_path, capsys):
     (tmp_path / "index.html").write_text("<p>hi</p>", encoding="utf-8")
-    assert cli.run_audit(_args(path=str(tmp_path))) == EXIT_PASS
+    assert cli_audit.run_audit(_args(path=str(tmp_path))) == EXIT_PASS
 
 
 def test_report_only_forces_exit_zero_on_failure(tmp_path, monkeypatch, capsys):
     _no_external_tools(monkeypatch)
     (tmp_path / "broken.py").write_text("def f(:\n", encoding="utf-8")
-    assert cli.run_audit(_args(path=str(tmp_path), report_only=True)) == EXIT_PASS
+    assert cli_audit.run_audit(_args(path=str(tmp_path), report_only=True)) == EXIT_PASS
 
 
 # ── report writing ──
@@ -100,7 +105,7 @@ def test_json_flag_writes_report(tmp_path, capsys):
     (tmp_path / "index.html").write_text("<p>hi</p>", encoding="utf-8")
     out = tmp_path / "out" / "report.json"
     out.parent.mkdir()
-    cli.run_audit(_args(path=str(tmp_path), json=str(out)))
+    cli_audit.run_audit(_args(path=str(tmp_path), json=str(out)))
     data = json.loads(out.read_text(encoding="utf-8"))
     assert {a["id"] for a in data["audits"]} >= {"html-syntax"}
 
@@ -112,7 +117,7 @@ def test_reporting_config_default_used_when_flag_absent(tmp_path, capsys):
         f'[reporting]\njson = "{str(cfg_target).replace(chr(92), "/")}"\n',
         encoding="utf-8",
     )
-    cli.run_audit(_args(path=str(tmp_path)))
+    cli_audit.run_audit(_args(path=str(tmp_path)))
     assert cfg_target.exists()
 
 
@@ -124,7 +129,7 @@ def test_json_flag_wins_over_reporting_config(tmp_path, capsys):
         f'[reporting]\njson = "{str(cfg_target).replace(chr(92), "/")}"\n',
         encoding="utf-8",
     )
-    cli.run_audit(_args(path=str(tmp_path), json=str(flag_target)))
+    cli_audit.run_audit(_args(path=str(tmp_path), json=str(flag_target)))
     assert flag_target.exists()
     assert not cfg_target.exists()
 
@@ -132,7 +137,9 @@ def test_json_flag_wins_over_reporting_config(tmp_path, capsys):
 def test_all_three_report_formats_written(tmp_path, capsys):
     (tmp_path / "index.html").write_text("<p>hi</p>", encoding="utf-8")
     j, s, x = tmp_path / "r.json", tmp_path / "r.sarif", tmp_path / "r.xml"
-    cli.run_audit(_args(path=str(tmp_path), json=str(j), sarif=str(s), junit=str(x)))
+    cli_audit.run_audit(
+        _args(path=str(tmp_path), json=str(j), sarif=str(s), junit=str(x))
+    )
     assert j.exists() and s.exists() and x.exists()
 
 
@@ -161,7 +168,7 @@ def test_all_three_report_formats_written(tmp_path, capsys):
 )
 def test_is_gate_mode(monkeypatch, argv, expected):
     monkeypatch.setattr(sys, "argv", argv)
-    assert cli._is_gate_mode() is expected
+    assert cli_dispatch._is_gate_mode() is expected
 
 
 # ── graph honours --path (it used to always walk the cwd) ──
@@ -188,7 +195,7 @@ def _run_graph(monkeypatch, capsys, cwd, argv):
     monkeypatch.chdir(cwd)
     monkeypatch.setattr(sys, "argv", ["audit-code", "graph", *argv])
     with pytest.raises(SystemExit) as exc:
-        cli._handle_graph()
+        cmd_graph._handle_graph()
     return exc.value.code, capsys.readouterr().out
 
 
@@ -217,7 +224,7 @@ def test_graph_without_path_still_uses_cwd(tmp_path, monkeypatch, capsys):
 
 
 def test_pop_path_arg_keeps_step_flags():
-    rest, root = cli._pop_path_arg(["a.py", "-3", "-p", "X", "+2", "--json"])
+    rest, root = cli_args._pop_path_arg(["a.py", "-3", "-p", "X", "+2", "--json"])
     assert root == "X" and rest == ["a.py", "-3", "+2", "--json"]
 
 
@@ -246,7 +253,7 @@ def test_find_target_root_resolves_valid_dir(tmp_path):
 
 
 def test_gate_bare_words_map_to_flags():
-    assert cli._gate_argv(["fast", "medium", "-p", "fast"]) == [
+    assert cmd_gate._gate_argv(["fast", "medium", "-p", "fast"]) == [
         "--fast",
         "--medium",
         "-p",
@@ -259,17 +266,17 @@ def test_gate_bare_words_map_to_flags():
 )
 def test_gate_severity_is_passed_through(monkeypatch, tmp_path, flags, expected):
     seen = {}
-    monkeypatch.setattr(cli, "gate_main", lambda root, **kw: seen.update(kw) or 0)
-    args = cli.build_gate_parser().parse_args(["-p", str(tmp_path), *flags])
-    assert cli.run_gate_cmd(args) == 0
+    monkeypatch.setattr(cmd_gate, "gate_main", lambda root, **kw: seen.update(kw) or 0)
+    args = cmd_gate.build_gate_parser().parse_args(["-p", str(tmp_path), *flags])
+    assert cmd_gate.run_gate_cmd(args) == 0
     assert seen["severity"] == expected
 
 
 def test_skip_never_enables_opt_in_modules():
-    args = cli.build_audit_parser().parse_args(["--skip", "quality"])
-    mods = cli._resolve_modules(args)
+    args = cli_audit.build_audit_parser().parse_args(["--skip", "quality"])
+    mods = cli_audit._resolve_modules(args)
     assert "megalinter" not in mods
     assert "wiring" in mods
-    assert cli._resolve_modules(
-        cli.build_audit_parser().parse_args(["--megalinter"])
+    assert cli_audit._resolve_modules(
+        cli_audit.build_audit_parser().parse_args(["--megalinter"])
     ) == {"megalinter"}

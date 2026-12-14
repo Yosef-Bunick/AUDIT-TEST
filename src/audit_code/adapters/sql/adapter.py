@@ -15,7 +15,7 @@ from audit_code.adapters.base import (
     run_tool,
     which,
 )
-from audit_code.models import Severity
+from audit_code.core.models import Severity
 
 
 def _sqlfluff_cmd() -> list | None:

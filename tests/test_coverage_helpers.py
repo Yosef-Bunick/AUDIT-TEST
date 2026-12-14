@@ -8,10 +8,11 @@ audits. These import and drive them directly so the execution is visible.
 
 import ast
 
-from audit_code import audit_phd, audit_runtime, audit_wiring, reporting
+from audit_code.adapters.python import audit_phd, audit_runtime, audit_wiring
+from audit_code import reporting
 from audit_code.adapters.rust.adapter import RustAdapter
+from audit_code.core.models import AuditStatus
 from audit_code.integrations import megalinter
-from audit_code.models import AuditStatus
 
 
 def _link_parents(tree):
@@ -41,7 +42,7 @@ def test_megalinter_skips_when_not_installed(tmp_path, monkeypatch):
 
 
 def test_reporting_write_emits_json(tmp_path):
-    from audit_code.models import AuditResult
+    from audit_code.core.models import AuditResult
 
     out = tmp_path / "r.json"
     reporting.write(

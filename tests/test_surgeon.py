@@ -8,7 +8,8 @@ import sys
 
 import pytest
 
-from audit_code import surgeon
+from audit_code.engines import surgeon
+from audit_code.cli.commands import check as cmd_check
 
 # ── parse_range ──────────────────────────────────────────────────────────────
 
@@ -144,7 +145,7 @@ def test_cli_fix_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "fix",
             str(f),
@@ -166,7 +167,7 @@ def test_cli_dry_run(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "dry-run",
             str(f),
@@ -250,7 +251,7 @@ def test_cli_replace_cross_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "replace-cross",
             str(src),
@@ -387,7 +388,7 @@ def test_cli_copy_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "copy",
             str(src),
@@ -410,7 +411,7 @@ def test_cli_port_command(tmp_path):
         [
             sys.executable,
             "-m",
-            "audit_code.surgeon",
+            "audit_code.engines.surgeon",
             "--no-format",
             "port",
             str(src),
@@ -426,12 +427,11 @@ def test_cli_port_command(tmp_path):
 
 # ── in-process dispatch coverage ─────────────────────────────────────────────
 # Subprocess tests above prove end-to-end behaviour, but coverage can't see into
-# a child process. Driving surgeon.main() through cli._handle_fix() in-process
+# a child process. Driving surgeon.main() through cmd_check._handle_fix() in-process
 # proves both the `surgeon` CLI dispatch and the surgeon argparse body execute.
 
 
 def test_handle_fix_dispatches_to_surgeon_inprocess(monkeypatch, capsys, tmp_path):
-    from audit_code import cli
 
     f = tmp_path / "edit.py"
     f.write_text("line1\nline2\n", encoding="utf-8")
@@ -440,7 +440,7 @@ def test_handle_fix_dispatches_to_surgeon_inprocess(monkeypatch, capsys, tmp_pat
         "argv",
         ["audit-test", "surgeon", "--no-format", "replace", str(f), "1", "NEW"],
     )
-    cli._handle_fix()
+    cmd_check._handle_fix()
     assert f.read_text(encoding="utf-8") == "NEW\nline2\n"
     assert "replaced" in capsys.readouterr().out
 
@@ -452,7 +452,7 @@ def test_force_utf8_output_calls_delegate(monkeypatch):
     """_force_utf8_output delegates to force_utf8_streams."""
     called = []
     monkeypatch.setattr(
-        "audit_code.audit_shared.force_utf8_streams", lambda: called.append(1)
+        "audit_code.core.audit_shared.force_utf8_streams", lambda: called.append(1)
     )
     surgeon._force_utf8_output()
     assert called == [1]
@@ -468,7 +468,7 @@ def test_run_formatter_success(monkeypatch, tmp_path):
     def fake_run(cmd, capture_output, text, timeout):
         return subprocess.CompletedProcess(cmd, 0)
 
-    monkeypatch.setattr("audit_code.surgeon.subprocess.run", fake_run)
+    monkeypatch.setattr("audit_code.engines.surgeon.subprocess.run", fake_run)
     f = tmp_path / "x.py"
     f.write_text("x=1", encoding="utf-8")
     assert surgeon._run_formatter(f) is True
@@ -480,7 +480,7 @@ def test_run_formatter_tool_missing(monkeypatch, tmp_path):
     def fake_run(cmd, capture_output, text, timeout):
         raise FileNotFoundError
 
-    monkeypatch.setattr("audit_code.surgeon.subprocess.run", fake_run)
+    monkeypatch.setattr("audit_code.engines.surgeon.subprocess.run", fake_run)
     f = tmp_path / "x.py"
     f.write_text("x=1", encoding="utf-8")
     assert surgeon._run_formatter(f) is False
@@ -493,7 +493,7 @@ def test_run_formatter_timeout(monkeypatch, tmp_path):
     def fake_run(cmd, capture_output, text, timeout):
         raise subprocess.TimeoutExpired(cmd=["black"], timeout=30)
 
-    monkeypatch.setattr("audit_code.surgeon.subprocess.run", fake_run)
+    monkeypatch.setattr("audit_code.engines.surgeon.subprocess.run", fake_run)
     f = tmp_path / "x.py"
     f.write_text("x=1", encoding="utf-8")
     assert surgeon._run_formatter(f) is False

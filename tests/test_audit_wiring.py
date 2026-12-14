@@ -7,7 +7,7 @@ dead config key shadowed by a hardcoded constant.
 
 import ast
 
-from audit_code import audit_wiring as aw
+from audit_code.adapters.python import audit_wiring as aw
 
 
 def _trees(monkeypatch, tmp_path, files: dict[str, str]):

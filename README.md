@@ -518,20 +518,25 @@ Other fast paths: `audit-test min` runs only wiring + phd + quality.
 
 ### Standalone scripts
 
-The original audit scripts also work standalone — no pip install needed.
-Copy them into any project and run directly:
+The audit scripts also run on their own, without the CLI wrapper. They
+import the `audit_code` package, so install it (or put `src/` on
+`PYTHONPATH`) and run them from a checkout; `--path <dir>` audits another
+project:
 
 ```powershell
-python audit_wiring.py         # dead symbols, config drift
-python audit_wiring.py --dead-json dead.json   # + structured dead-symbol export
-python audit_phd.py            # exception discipline, security patterns
-python audit_phd.py --min-severity=HIGH   # HIGH findings only
-python audit_runtime.py        # timeouts, log hygiene, prompt contracts
-python audit_suite.py          # run pytest, classify failures
-python audit_quality.py        # black, ruff, mypy, CVE, coverage
-python audit_gate.py           # judge working-tree diff vs HEAD
-python run_all_audits.py       # orchestrate all five into one report
+python src/audit_code/adapters/python/audit_wiring.py         # dead symbols, config drift
+python src/audit_code/adapters/python/audit_wiring.py --dead-json dead.json   # + structured dead-symbol export
+python src/audit_code/adapters/python/audit_phd.py            # exception discipline, security patterns
+python src/audit_code/adapters/python/audit_phd.py --min-severity=HIGH   # HIGH findings only
+python src/audit_code/adapters/python/audit_runtime.py        # timeouts, log hygiene, prompt contracts
+python src/audit_code/adapters/python/audit_suite.py          # run pytest, classify failures
+python src/audit_code/adapters/python/audit_quality.py        # black, ruff, mypy, CVE, coverage
+python src/audit_code/engines/audit_gate.py       # judge working-tree diff vs HEAD
+python src/audit_code/engines/run_all_audits.py   # orchestrate all five into one report
 ```
+
+How the package is organised (one folder per language, shared engines, the
+language registry) is described in [docs/architecture.md](docs/architecture.md).
 
 ## The stack
 

@@ -7,8 +7,8 @@ import re
 from pathlib import Path
 
 from audit_code.adapters.base import LanguageAdapter, rel, run_tool, which
-from audit_code.audit_shared import configured_encoding
-from audit_code.models import Severity
+from audit_code.core.audit_shared import configured_encoding
+from audit_code.core.models import Severity
 
 # dune/ocaml diagnostics:
 #   File "bin/main.ml", line 3, characters 8-9:

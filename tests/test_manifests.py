@@ -1,4 +1,4 @@
-"""Tests for dependency-manifest discovery (audit_code.manifests).
+"""Tests for dependency-manifest discovery (audit_code.adapters.python.manifests).
 
 Regression cover for the Q4 CVE-scope defect: a monorepo root whose
 pyproject.toml is tool-config only ([tool.mypy]/[tool.ruff]/[tool.pytest]) with
@@ -7,7 +7,7 @@ to scanning the whole interpreter and report every unrelated installed package
 (keras, torch, vllm, jupyterlab...) as a HIGH finding.
 """
 
-from audit_code import manifests, quality
+from audit_code.adapters.python import manifests, quality
 
 TOOL_ONLY_PYPROJECT = """\
 [tool.mypy]

@@ -159,7 +159,7 @@ Built-in defaults (`.venv`, `venv`, `__pycache__`, `.git`, `node_modules`, `dist
 - Verify pre-existing: `git stash && python3 -m pytest tests/test_sandbox.py -q`
 - 4.8GB `bunick-ai-desktop/` excluded via `.audit-test-ignore`
 - Audit (WSL): `timeout 90 /mnt/c/AI/audit/.venv/bin/audit-code --min --path .`
-- Audit (Windows PS): `audit-code --min`, standalone phd: `python C:\AI\audit\audit_phd.py --path . --min-severity=HIGH`
+- Audit (Windows PS): `audit-code --min`, standalone phd: `python src\audit_code\adapters\python\audit_phd.py --path . --min-severity=HIGH`
 - **Always use `--path .` with standalone scripts** — without it they walk up to parent directory
 
 ## Pitfalls
@@ -221,7 +221,7 @@ Built-in defaults (`.venv`, `venv`, `__pycache__`, `.git`, `node_modules`, `dist
 
 - **`--fast` flag pipeline**: to add `--fast` for skipping slow quality checks (coverage, mutation): (1) add `--fast` to `build_audit_parser()`, (2) add `\"fast\": \"--fast\"` to WORD_MAP, (3) pass `fast=args.fast` from `run_audit` to `run_suite`, (4) accept `fast: bool = False` in `run_suite` + `_run_one_module` signatures, (5) in `_run_one_module`: `if module_name == "quality" and (mode == "min" or fast): kwargs["fast"] = True`. The quality module already has a `fast: bool = False` param and skips Q5-Q8 when true. Also add `fast` to the test-helper `_args()` dict.
 
-- **Integration dispatch pattern**: when wiring 10+ external tools as audit modules, avoid per-tool if-statements in `_run_one_module()`. Create an `integrations/__init__.py` with a `INTEGRATIONS: dict[str, module]` mapping (e.g., `{"eslint": eslint, "bandit": bandit, ...}`). In the runner, dispatch with a single lookup: `if module_name in INTEGRATIONS: return INTEGRATIONS[module_name].run(target_root)`. Each integration module follows the same template — check `shutil.which(exe_name)`, return SKIP if missing, run subprocess with timeout, parse output. A shared `_tool_runner.py` with `_run_tool(exe_name, cmd, audit_id, target_root, timeout)` eliminates 95% of boilerplate (see `references/integration-pattern.md`). Add all tool names to `ALL_MODULES`, WORD_MAP, `all_audits` in runner, and as `--toolname` argparse flags using a single loop in the CLI builder.
+- **Integration dispatch pattern**: when wiring 10+ external tools as audit modules, avoid per-tool if-statements in `_run_one_module()`. Create an `integrations/__init__.py` with a `INTEGRATIONS: dict[str, module]` mapping (e.g., `{"eslint": eslint, "bandit": bandit, ...}`). In the runner, dispatch with a single lookup: `if module_name in INTEGRATIONS: return INTEGRATIONS[module_name].run(target_root)`. Each integration module follows the same template — check `shutil.which(exe_name)`, return SKIP if missing, run subprocess with timeout, parse output. A shared `core/_tool_runner.py` with `_run_tool(exe_name, cmd, audit_id, target_root, timeout)` eliminates 95% of boilerplate (see `references/integration-pattern.md`). Add all tool names to `ALL_MODULES`, WORD_MAP, `all_audits` in runner, and as `--toolname` argparse flags using a single loop in the CLI builder. A tool that belongs to one language lives in `adapters/<lang>/tools/` instead and is listed as a `Tool(name, label, module)` in that package's `TOOLS`; the registry feeds it into `INTEGRATIONS` and the runner's per-language list, so neither needs editing.
 
 - **Bandit exclusions for security scanners**: when wrapping bandit, always `--exclude .venv,venv,node_modules,.git,__pycache__,dist,build,tests` and `--severity-level medium` to skip INFO noise (subprocess import warnings, assert statements). Without exclusions, bandit scans installed packages in .venv, producing hundreds of false HIGH positives. Same exclusions apply to semgrep with `--exclude .venv,...`.
 
@@ -266,7 +266,7 @@ File is guaranteed clean after the call. No separate lint step needed.
 
 **PHL DLL** — when writing code that uses stdlib/NumPy/Pandas/etc., query the PHL DLL first for exact signatures: `phl("python:json.load")` or `phl("pd:read_csv")`. Avoids agents guessing wrong APIs. Load `phl-reference-lookup` skill for engine list and usage.
 
-**Standalone scripts** — run individual audits without the CLI wrapper (useful for dev/debug):
+**Standalone scripts** — run individual audits without the CLI wrapper (useful for dev/debug). Paths are relative to `src/audit_code/`: the `audit_*` scripts are in `adapters/python/`, `audit_gate.py` and `run_all_audits.py` in `engines/`. Layout: [architecture.md](architecture.md).
 
 | Script | Does |
 |--------|------|

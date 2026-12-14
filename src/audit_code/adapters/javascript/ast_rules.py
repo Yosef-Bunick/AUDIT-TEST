@@ -1,6 +1,6 @@
 """AST-based JavaScript/TypeScript PhD rules via tree-sitter.
 
-Regex (polyglot.py) catches surface patterns. This module catches
+Regex (spec.py) catches surface patterns. This module catches
 structural bugs that need an actual parse tree: hook misuse, missing
 keys, dead state, etc.
 """
@@ -14,7 +14,7 @@ import tree_sitter_typescript as tsts
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 # ── parser setup ──
 
@@ -32,7 +32,7 @@ def _parser_for(path: Path) -> ts.Parser:
     return _TS_PARSER if path.suffix in _TS_EXT else _JS_PARSER
 
 
-# Mirrors polyglot.py's _FETCH_SHADOW_RE — a local `fetch` binding shadows
+# Mirrors the fetch rule's unless_file in spec.py — a local `fetch` binding shadows
 # the global fetch() API for the whole file.
 _FETCH_SHADOW_RE = re.compile(r"\b(?:const|let|var|function\s*\*?)\s+fetch\b")
 

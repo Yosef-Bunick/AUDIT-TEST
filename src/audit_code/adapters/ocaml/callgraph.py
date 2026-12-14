@@ -18,7 +18,7 @@ import tree_sitter as ts
 import tree_sitter_ocaml as tsocaml
 
 from audit_code.adapters.ocaml.phd import _is_function_binding
-from audit_code.audit_shared import configured_encoding
+from audit_code.core.audit_shared import configured_encoding
 
 _PARSER = ts.Parser(ts.Language(tsocaml.language_ocaml()))
 

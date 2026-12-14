@@ -13,29 +13,31 @@ import subprocess
 import sys
 from pathlib import Path
 
-from audit_code.integrations import (
-    _tool_runner,
-    bandit,
-    checkstyle,
-    clang_tidy,
-    clippy,
-    cppcheck,
-    dotnet_format,
-    eslint,
-    go_vet,
-    golangci_lint,
-    htmlhint,
+from audit_code.adapters.ocaml.tools import (
     ocaml_coverage,
     ocamlformat,
     opam_deps,
     opam_osv,
-    pmd,
-    prettier,
-    rustfmt,
-    semgrep,
-    stylelint,
 )
-from audit_code.models import AuditStatus, Severity
+from audit_code.core import _tool_runner
+from audit_code.core.models import AuditStatus, Severity
+from audit_code.adapters.javascript.tools import eslint
+from audit_code.adapters.javascript.tools import prettier
+from audit_code.adapters.java.tools import checkstyle
+from audit_code.adapters.java.tools import pmd
+from audit_code.adapters.go.tools import go_vet
+from audit_code.adapters.go.tools import golangci_lint
+from audit_code.adapters.rust.tools import clippy
+from audit_code.adapters.rust.tools import rustfmt
+from audit_code.adapters.csharp.tools import dotnet_format
+from audit_code.adapters.cpp.tools import clang_tidy
+from audit_code.adapters.cpp.tools import cppcheck
+from audit_code.adapters.html.tools import htmlhint
+from audit_code.adapters.html.tools import stylelint
+from audit_code.adapters.python.tools import bandit
+from audit_code.integrations import (
+    semgrep,
+)
 
 PY = sys.executable
 

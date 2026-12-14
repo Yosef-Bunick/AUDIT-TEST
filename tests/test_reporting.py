@@ -8,7 +8,7 @@ scanning, and JUnit XML that a CI test-report parser accepts.
 import json
 from xml.etree.ElementTree import fromstring
 
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 from audit_code.reporting import junit, sarif
 
 

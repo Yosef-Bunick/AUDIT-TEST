@@ -5,8 +5,8 @@ its contract: defaults without a toml, deep merge with one, defaults again
 (never a crash) on malformed input, and no shared mutable state between runs.
 """
 
-from audit_code.config import DEFAULTS, load_project_config
-from audit_code.models import AuditResult, AuditStatus, Finding, Severity
+from audit_code.core.config import DEFAULTS, load_project_config
+from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 # ── load_project_config ──
 

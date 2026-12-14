@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from audit_code.models import AuditResult
+from audit_code.core.models import AuditResult
 
 _SEVERITY_MAP = {"HIGH": "error", "MEDIUM": "warning", "INFO": "note"}
 

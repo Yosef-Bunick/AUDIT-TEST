@@ -9,9 +9,9 @@ import sys
 import time
 from pathlib import Path
 
-from audit_code import quality
+from audit_code.adapters.python import quality
 from audit_code.adapters.base import TimeBudget, iter_source_files, rel, run_tool
-from audit_code.quality import _tool
+from audit_code.adapters.python.quality import _tool
 
 # ── run_tool never raises ──
 

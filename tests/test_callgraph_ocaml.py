@@ -4,7 +4,12 @@ T1 anchor: "callgraph" — CallGraph builds OCaml nodes/edges via tree-sitter;
 parse_traceback reads OCaml backtraces.
 """
 
-from audit_code.callgraph import CallGraph, localize, load_config, parse_traceback
+from audit_code.engines.callgraph import (
+    CallGraph,
+    load_config,
+    localize,
+    parse_traceback,
+)
 
 
 def _proj(tmp_path):

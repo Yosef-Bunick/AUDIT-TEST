@@ -2,7 +2,7 @@
 
 import sys
 
-from audit_code import quality as q
+from audit_code.adapters.python import quality as q
 
 
 def test_run_success_captures_output(tmp_path):

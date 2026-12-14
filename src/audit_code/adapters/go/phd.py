@@ -8,7 +8,7 @@ import tree_sitter_go as tsgo
 from tree_sitter import Language
 
 from audit_code.adapters.base import rel
-from audit_code.models import Finding, Severity
+from audit_code.core.models import Finding, Severity
 
 _GO_LANG = Language(tsgo.language())
 _PARSER = ts.Parser(_GO_LANG)

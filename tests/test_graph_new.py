@@ -5,7 +5,7 @@ import tempfile
 sys.path.insert(0, "/mnt/c/AI/audit/src")
 from pathlib import Path
 
-from audit_code.graph import build_graph
+from audit_code.engines.graph import build_graph
 
 
 def test_kotlin_graph():

@@ -65,6 +65,14 @@ audit-test fix                # auto-format
 audit-test gate               # judge your changes
 ```
 
+## Code layout
+
+One folder per language under `src/audit_code/adapters/`, shared engines in
+`engines/`, and one explicit language registry. Code that only makes sense
+for one language goes in that language's folder; `tests/test_layout.py`
+fails if an engine imports a language directly. The module map and the
+"add a language" checklist are in [docs/architecture.md](docs/architecture.md).
+
 ## License
 
 CC BY-NC-ND 4.0 — see [LICENSE](LICENSE).
