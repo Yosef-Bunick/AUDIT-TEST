@@ -77,7 +77,7 @@ Tool names registered in `TOOL_DEFINITIONS` must match the handler names in `run
 - Unregistered hook names = runtime crash
 
 ## R11 — Third-party dependency audit [INFO]
-Every third-party import (`import requests`, `from openai import ...`) must appear in `requirements.txt` or `pyproject.toml`. Unlisted imports = install-bombs on fresh machines.
+Every third-party import (`import requests`, `from httpx import ...`) must appear in `requirements.txt` or `pyproject.toml`. Unlisted imports = install-bombs on fresh machines.
 
 ## R12 — Prompt JSON schema vs parsed-response reads [MEDIUM]
 Every field mentioned in a prompt's JSON schema must be read somewhere in the code that parses the LLM response. Schema fields never consumed = the LLM is producing data nobody uses. Response fields read but not in the schema = the LLM might not return them.

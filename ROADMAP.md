@@ -172,7 +172,7 @@ Discovered 2026-07-07 when trying to add React hook rules — 3 corruption-recov
 | 30 | **`build` module — does the frontend/project actually build?** | ~40 LOC | 60-day mining: 68 hand-run build-verification commands (`npm run build` ×48, `npx tsc` ×14, `vite build` ×6) — sessions repeatedly ended with a manual "frontend builds clean" check because no module answers it: JS syntax is `node --check` per file, which can't see JSX transforms, bundler resolution, or TS type errors across files. Opt-in `--build` (like `--megalinter`): per detected language run the real build — `npm run build` when package.json has the script, `tsc --noEmit` when tsconfig.json exists (already partially there for TS syntax), `cargo build`/`go build`/`mvn compile` where the syntax adapters currently stop at parse-level. Honest SKIP when the toolchain is missing. Slow, so never default — but it's the one question ("will this deploy?") the current stack can't answer |
 | 31 | **`audit-test doctor` — external-tool health check** | ~40 LOC | Rare-command mining (v2 miner, segment-level): sessions probed tool availability by hand — bare `mypy`, `pip-audit`, `coverage`, `mutmut`, `python -m safety --version`, `gh --version`, plus a grep over `quality.py` for its own `shutil.which` calls to figure out *what audit-test even looks for*. There's no way to ask the tool "what can you run on this machine?" — you find out one honest SKIP at a time, run by run (and per item 23, some SKIPs are buried in verbose output). `doctor` prints every external tool across all modules and integrations — found (with version) / missing (with install hint) — plus which detected languages' checks are degraded by the gaps. One command answers what currently takes a dozen probes |
 | 32 | **JS/JSX syntax: esbuild fallback for tree-sitter JSX gaps** | ~30 LOC | Rare-command mining: a session hand-built a JSX syntax checker with node + esbuild (`esbuild.buildSync({entryPoints:['SettingsPage.jsx'], bundle:false, loader:{'.jsx':'jsx'}})` → `SYNTAX OK`) specifically because tree-sitter's JSX grammar false-flags valid files — the exact parse gaps already documented in "Known tree-sitter JSX parser limitations" above (`&` in JSX text, generics in .tsx, etc.). esbuild parses real-world JSX correctly and is already present in most Vite projects' node_modules. When a `.jsx`/`.tsx` file fails the tree-sitter parse, re-check it with esbuild (project-local `node_modules/.bin/esbuild`, else global) before reporting — tree-sitter stays the zero-dependency default, esbuild demotes its known false positives to SKIP-with-note. Would eliminate the whole "Known tree-sitter JSX parser limitations" workaround table for projects that have node |
-| 33 | **`deps --installed` — verify declared deps are actually importable** | ~50 LOC | Hermes session mining (30 files, v2 segment-level miner): 10 ERR from `pip list`/`apt list`/`dpkg -l`/`.venv/bin/pip` probes — sessions repeatedly checked "did `pip install` actually work?" by hand. Same pattern as item 17 (declared-vs-imported) but the inverse direction: a dep declared in pyproject.toml that fails to import at runtime is dead weight, and a dep imported but NOT declared (item 17) silently skipped by `try/except ImportError`. `deps --installed` imports every declared dependency (`importlib.import_module()`) and flags import failures as HIGH. Together with item 17, closes the full circle: declared→importable AND imported→declared. Also catches the C/C++ tree-sitter case from item 17: `tree-sitter-cpp` was `pip install`-ed but never added to pyproject.toml — the import worked, but it was undeclared |
+| 33 | **`deps --installed` — verify declared deps are actually importable** | ~50 LOC | Agent session mining (30 files, v2 segment-level miner): 10 ERR from `pip list`/`apt list`/`dpkg -l`/`.venv/bin/pip` probes — sessions repeatedly checked "did `pip install` actually work?" by hand. Same pattern as item 17 (declared-vs-imported) but the inverse direction: a dep declared in pyproject.toml that fails to import at runtime is dead weight, and a dep imported but NOT declared (item 17) silently skipped by `try/except ImportError`. `deps --installed` imports every declared dependency (`importlib.import_module()`) and flags import failures as HIGH. Together with item 17, closes the full circle: declared→importable AND imported→declared. Also catches the C/C++ tree-sitter case from item 17: `tree-sitter-cpp` was `pip install`-ed but never added to pyproject.toml — the import worked, but it was undeclared |
 | 34 | **MongoDB `$where`/`$eval` injection detection** | ✅ done | JS: `poly-mongo-injection` regex in polyglot.py. Python: SEC8 AST rule in audit_phd.py (catches `$where`/`$eval` in dict and `db.eval()`). 4 PhD + 3 polyglot tests |
 | 35 | **T-SQL `EXEC`/`sp_executesql` injection** | ✅ done | SQL: `poly-sql-exec-injection` regex in polyglot.py. Python: extended SEC6 with T-SQL keywords (`exec`, `sp_executesql`, `merge`). 2 PhD + 3 polyglot tests |
 | 36 | **FastAPI auth guard detection (AUTH1)** | ✅ done | AUTH1 AST rule in audit_phd.py. Detects `@router.get/post/...` without `dependencies=[Depends(...)]` or auth-like function params. Skips test dirs and `no_auth`-named files. 5 tests |
@@ -189,51 +189,6 @@ Discovered 2026-07-07 when trying to add React hook rules — 3 corruption-recov
 | 47 | **`bottle` command — bottleneck finder CLI** | ✅ done | Bare words `bottle` / `bottleneck` / `B` → `_handle_bottleneck()` in cli.py. Combines static BOTTLE1/BOTTLE2 scan (in-process audit_phd `--json`) + optional scalene runtime profile (`bottle tests` or `bottle app.py`, top-15 CPU/mem hotspot lines). `--path`, `--json` supported. Exit 1 on BOTTLE2 HIGH. Tests in test_bottleneck_cmd.py |
 | 48 | **Re-enable parallel wiring/phd/runtime with thread-safe output capture** | ~60 LOC | Introduced in `fe10bce` (parallelize wiring/phd/runtime: run in thread pool), reverted same day — `redirect_stdout` in `wiring.run()`/`phd.run()`/`runtime.run()` races on `sys.stdout` when called from threads: Thread A sets `sys.stdout=buf_a`, Thread B sets `sys.stdout=buf_b` (steals A's output), Thread B finishes and restores `sys.stdout=terminal` → Thread A leaks raw CHECKS output to terminal. Also causes silent crashes that drop all downstream results (lint/black/semgrep/bandit/deps/quality never print). Fix: pass an explicit `out: StringIO` parameter to each module instead of using global `redirect_stdout`, then restore the `ThreadPoolExecutor(max_workers=3)` block in runner.py. Keeps the ~2.4× speedup (26s→11s wall-clock) correctly |
 | 49 | **Repo hygiene: catch the junk the self-audit missed** | ~80 LOC | Found by hand 2026-12-14, not by audit-test: a committed empty `scalene-profile.json` (`{}`, Scalene's default output file, added by accident 2026-07-16), a stale notes file whose items had all shipped (`next.txt`), an npm `package.json` + 878-line lockfile in a repo with no JS, `examples/github-actions.yml` installing a package that doesn't exist (`pip install audit-testing-tests` — 404 on PyPI, the real name is `audit-test`), an example config naming a private project, and a dead module `src/audit_code/init.py` (docstring + stale `__version__ = "0.3.2"`). Two reasons none were caught: (a) the self-audit runs `--path src/audit_code`, and every audit only reads source code — nothing looks at tracked non-code files at the repo root; (b) wiring CHECK 10 (dead modules) skips any module whose stem appears as a name/attribute/string anywhere in production as a dynamic-dispatch guard, and `"init"` is a stopword in `engines/callgraph.py:55` and `engines/polyglot/engine.py:38`, so `init.py` counted as referenced. Fix: (1) a `hygiene` check over `git ls-files` — tracked files matching known tool-output names (`scalene-profile.json`, `.coverage`, `audit_result.json`, …) or not ignored by `.gitignore` when they should be; empty/near-empty data files; a `package-lock.json`/`Cargo.lock`/… with no source files of that language; `pip install <name>` in examples/docs whose name is not this project's `[project].name` (offline check, no PyPI call); (2) CHECK 10: count a stem mention only when it looks like a module reference (dotted string, `import_module(...)`/`__import__` arg, registry key) — not a bare common word inside a list of strings |
-
-## Agent mining — Hermes session analysis (2026-07-16)
-
-Mined 30 Hermes session files (11 parent sessions, May 18-20 2026, 1,523 tool calls)
-alongside the Claude mining above. Hermes uses continuation sessions — multiple
-JSON files share the same `session_id` (e.g. session `20260519_125404_e35ca5`
-spans 11 continuation files). The miner counts by filename to capture per-file
-breakdowns.
-
-Mirrored toolkit at `C:\AI\mining\hermes_mining\` (same scripts, different session source).
-
-### Tool distribution (Hermes vs Claude — same needs, different tools)
-
-| Need | Claude tool | Hermes tool | Hermes count |
-|------|------------|-------------|-------------|
-| Read file | Bash `cat`/`head` | `read_file` | 626 (41%) |
-| Search/grep | Grep tool + shell `grep`/`rg` | `search_files` | 285 (19%) |
-| Edit file | Bash `sed`/write | `patch` | 220 (14%) |
-| Shell command | Bash/PowerShell | `terminal` | 143 (9%) |
-
-### Agent antipatterns found (not audit-test, but agent hygiene)
-
-| Pattern | Count | Fix applied |
-|---------|-------|-------------|
-| `sed -n '517,522p' file` — line extraction | 6 | → `read_file(path, offset=517, limit=6)`. Added to `default-coding` skill pitfalls |
-| `cp xlam → /tmp/zip` repeated 11× | 11 | First copy suffices; reuse the zip. Agent should cache/reuse intermediate artifacts |
-| `python -c` for multi-line zipfile inspect | 10 | Could use `execute_code` tool (cleaner, gets stdout back structured) |
-
-### search_files intent classification (285 calls)
-
-Classified every `search_files` pattern using `grep_intents.py`:
-
-| Category | Count | % | Same as Claude? |
-|----------|-------|---|-----------------|
-| other/complex | 122 | 43% | — (mostly `*` dir listing) |
-| find usages (alternation) | 77 | 27% | ✓ matches Claude grep |
-| find definition (def/class) | 37 | 13% | ✓ matches Claude grep |
-| find usages (single symbol) | 27 | 9% | ✓ matches Claude grep |
-| file extension search | 16 | 6% | ✓ matches Claude grep |
-| find imports | 6 | 2% | ✓ matches Claude grep |
-
-**Cross-tool agreement**: ~57% of Hermes search_files calls and ~69% of Claude
-grep calls are definition/usages/import lookups. Both agents spend most search
-time on "where is X / who uses X" — validating items 24-27 (refs, report,
-syntax, changed) apply regardless of which agent the developer uses.
 
 ## Operational gotchas (ledger-core specific)
 

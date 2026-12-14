@@ -66,9 +66,9 @@ Python's `ast` module, encoding the SAME checks that were done by hand:
     For each method that overrides a same-repo base-class method, diff the
     set of "interesting" identifiers (defined functions, ALL_CAPS settings
     keys, quoted config strings) referenced by parent vs child bodies.
-    Parent-only identifiers = features lost in the fork. Catches
-    InstrumentedHermes.run missing MAX_TOOL_RESULT_TOKENS truncation and the
-    iteration-budget injection that only legacy Hermes.run has.
+    Parent-only identifiers = features lost in the fork. Example: a
+    subclass run() that drops the parent's MAX_TOOL_RESULT_TOKENS truncation
+    and its iteration-budget injection.
     v2: dict/builtin method names (get, items, pop, ...) no longer count as
     "lost features" — `cfg.get(...)` in the parent is not a feature.
 
@@ -223,7 +223,7 @@ ATTR_NOISE = {
 }
 
 # CHECK 9: modules that run inside the Tauri-spawned agent process.
-AGENT_ENTRY_MODULES = {"run_entry", "run_loop", "agents.agent_manager", "agents.hermes"}
+AGENT_ENTRY_MODULES = {"run_entry", "run_loop", "agents.agent_manager"}
 # Modules allowed to touch stdout: the __RESULT__/__EVENT__ protocol writers,
 # plus _dll_server which is a separate subprocess with its own stdout pipe.
 SANCTIONED_STDOUT = {"run_entry", "agents.orchestrator", "dll._dll_server"}
