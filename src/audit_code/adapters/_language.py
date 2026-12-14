@@ -10,7 +10,7 @@ checks, import parsing, call-graph loading, gate steps, profiling). A hook a
 language does not support is ``None``.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -69,6 +69,34 @@ class BottleneckSteps:
 
 
 @dataclass(frozen=True)
+class ImportSteps:
+    """A language's part of the import graph (``audit-test graph <file>``).
+
+    ``resolve(path, root, skip, state)`` returns the absolute paths of the
+    project files *path* imports; ``state`` is a dict kept per language for
+    one graph build (an index, a cache). ``dialects`` are ``(extension,
+    name)`` pairs that count as their own language when edges between
+    languages are found (``.ts`` is ``typescript``). ``cross_patterns`` are
+    ``(regex, edge_type, target_hint)`` subprocess/FFI calls written in this
+    language; the engine tries them on every file.
+    """
+
+    extensions: tuple[str, ...]
+    resolve: Callable[[Path, Path, set[str], dict], Iterable[str]]
+    dialects: tuple[tuple[str, str], ...] = ()
+    cross_patterns: tuple[tuple[str, str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class DefGraphSteps:
+    """A language's part of the def graph (``graph <file> --def``):
+    ``build(path, text)`` returns ``{def: {called defs}}``, or ``None``."""
+
+    extensions: tuple[str, ...]
+    build: Callable[[Path, str], dict[str, set[str]] | None]
+
+
+@dataclass(frozen=True)
 class Tool:
     """An external tool run as an audit module when its language is detected.
 
@@ -96,7 +124,8 @@ class Language:
     reads the language's runtime backtrace into ``(file, line, func)`` frames,
     outermost first. ``profile(root, files, encoding, heavy_libs, read)``
     returns one ``(text, stats)`` per profiled file, ``None`` for a file it
-    had to skip.
+    had to skip. ``imports`` and ``def_graph`` are the language's parts of
+    ``audit-test graph``.
     """
 
     name: str
@@ -110,6 +139,8 @@ class Language:
     load_callgraph: Callable[[], Callable] | None = None
     parse_backtrace: Callable[[str], list[tuple[str, int, str]]] | None = None
     profile: Callable[..., list[tuple[str, dict] | None]] | None = None
+    imports: ImportSteps | None = None
+    def_graph: DefGraphSteps | None = None
 
     def __post_init__(self) -> None:
         for kind, got in (

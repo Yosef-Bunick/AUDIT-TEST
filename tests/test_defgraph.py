@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 
 from audit_code.core.models import AuditStatus
-from audit_code.defgraph import build_def_graph, run
+from audit_code.engines.defgraph import build_def_graph, run
 
 
 def _write(root: Path, name: str, text: str) -> Path:
@@ -171,7 +171,7 @@ _CHAIN_SNIPPETS = {
 
 
 def test_multi_hop_chain_all_languages():
-    from audit_code.graph import trace_downstream, trace_upstream
+    from audit_code.engines.graph import trace_downstream, trace_upstream
 
     for fname, snippet in _CHAIN_SNIPPETS.items():
         with tempfile.TemporaryDirectory() as d:

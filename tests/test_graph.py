@@ -3,10 +3,12 @@
 import json
 from pathlib import Path
 
-from audit_code.graph import (
+from audit_code.adapters.python.imports import (
     _package_root,
     _parse_imports,
     _resolve_local,
+)
+from audit_code.engines.graph import (
     build_graph,
     format_tree,
     run,

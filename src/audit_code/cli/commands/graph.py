@@ -53,13 +53,13 @@ def _handle_graph() -> None:  # audit: ok (CLI entry point)
     from audit_code.core.models import AuditStatus
 
     if def_name:
-        from audit_code.defgraph import run as defgraph_run
+        from audit_code.engines.defgraph import run as defgraph_run
 
         result = defgraph_run(
             target, module, def_name, forward=forward, back=back, json_out=json_out
         )
     else:
-        from audit_code.graph import run as graph_run
+        from audit_code.engines.graph import run as graph_run
 
         result = graph_run(
             target, module, forward=forward, back=back, json_out=json_out

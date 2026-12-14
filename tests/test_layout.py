@@ -27,9 +27,7 @@ NAMES = {lang.name for lang in LANGUAGES}
 ENGINE_DIRS = ("cli", "engines")
 FLAT_ENGINES = (
     "audit_gate",
-    "defgraph",
     "gate",
-    "graph",
     "phd",
     "prune",
     "quality",
@@ -40,9 +38,7 @@ FLAT_ENGINES = (
 )
 
 # (file relative to the package, language) — direct imports of a language.
-KNOWN_IMPORT_LEAKS = {
-    ("graph.py", "ocaml"),  # phase 7: OCaml import parser -> adapters/ocaml
-}
+KNOWN_IMPORT_LEAKS: set[tuple[str, str]] = set()
 
 # (file, extension literal) inside cli/ and engines/.
 KNOWN_EXTENSION_LEAKS = {
@@ -187,7 +183,15 @@ def test_language_tools_live_in_their_language_folder():
     assert len(names) == len(set(names)), "a tool name is registered twice"
 
 
-_HOOKS = ("gate", "bottleneck", "load_callgraph", "parse_backtrace", "profile")
+_HOOKS = (
+    "gate",
+    "bottleneck",
+    "load_callgraph",
+    "parse_backtrace",
+    "profile",
+    "imports",
+    "def_graph",
+)
 
 
 def _hook_modules(lang: Language) -> set[str]:

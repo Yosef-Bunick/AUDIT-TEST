@@ -3,115 +3,17 @@
 Traces which defs call which other defs inside a single file. Same vybe as
 graph: +N steps forward (callees), -N steps back (callers).
 
-Python uses ast; the other languages reuse the tree-sitter grammars already
-installed for the phd adapters. Edges are restricted to names defined in the
-same file — cross-file resolution is graph.py's job.
+Each language builds its own def graph in ``adapters/<lang>/defgraph.py``,
+reached through the registry's ``def_graph`` hook; tree-sitter languages share
+``ts_def_graph`` below. Edges are restricted to names defined in the same
+file — cross-file resolution is graph.py's job.
 """
 
 import os
 from pathlib import Path
 
 from audit_code.core.models import AuditResult, AuditStatus
-from audit_code.graph import format_tree, trace_downstream, trace_upstream
-
-# ── per-language tree-sitter specs ────────────────────────────────────────
-
-# ext → (grammar_loader_name, def_node_types, call_node_types)
-# grammar_loader_name maps into _load_language below.
-_TS_SPECS: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {
-    ".js": (
-        "javascript",
-        frozenset(
-            {
-                "function_declaration",
-                "generator_function_declaration",
-                "method_definition",
-            }
-        ),
-        frozenset({"call_expression", "new_expression"}),
-    ),
-    ".rs": (
-        "rust",
-        frozenset({"function_item"}),
-        frozenset({"call_expression"}),
-    ),
-    ".go": (
-        "go",
-        frozenset({"function_declaration", "method_declaration"}),
-        frozenset({"call_expression"}),
-    ),
-    ".java": (
-        "java",
-        frozenset({"method_declaration", "constructor_declaration"}),
-        frozenset({"method_invocation", "object_creation_expression"}),
-    ),
-    ".kt": (
-        "kotlin",
-        frozenset({"function_declaration"}),
-        frozenset({"call_expression"}),
-    ),
-    ".swift": (
-        "swift",
-        frozenset({"function_declaration"}),
-        frozenset({"call_expression"}),
-    ),
-    ".php": (
-        "php",
-        frozenset({"function_definition", "method_declaration"}),
-        frozenset(
-            {
-                "function_call_expression",
-                "member_call_expression",
-                "scoped_call_expression",
-                "object_creation_expression",
-            }
-        ),
-    ),
-    ".cs": (
-        "csharp",
-        frozenset(
-            {
-                "method_declaration",
-                "local_function_statement",
-                "constructor_declaration",
-            }
-        ),
-        frozenset({"invocation_expression", "object_creation_expression"}),
-    ),
-    ".c": (
-        "cpp",
-        frozenset({"function_definition"}),
-        frozenset({"call_expression"}),
-    ),
-    # let_binding covers top-level and local `let`; _def_name keeps only the
-    # function-shaped ones (parameters, or a fun/function body).
-    ".ml": (
-        "ocaml",
-        frozenset({"let_binding"}),
-        frozenset({"application_expression"}),
-    ),
-}
-
-# Extension aliases sharing a spec
-for _alias, _canon in {
-    ".jsx": ".js",
-    ".mjs": ".js",
-    ".cjs": ".js",
-    ".ts": ".js",
-    ".tsx": ".js",
-    ".kts": ".kt",
-    ".phtml": ".php",
-    ".h": ".c",
-    ".cpp": ".c",
-    ".hpp": ".c",
-    ".cc": ".c",
-    ".hh": ".c",
-    ".cxx": ".c",
-    ".hxx": ".c",
-}.items():
-    _TS_SPECS[_alias] = _TS_SPECS[_canon]
-
-_DEF_GRAPH_EXTS = frozenset(_TS_SPECS) | {".py"}
+from audit_code.engines.graph import format_tree, trace_downstream, trace_upstream
 
 # Node types that carry a simple name inside a call target
 _IDENTIFIER_TYPES = frozenset(
@@ -127,80 +29,11 @@ _IDENTIFIER_TYPES = frozenset(
 )
 
 
-def _load_language(name: str, ext: str):
-    """Lazy-load a tree-sitter parser for a language, or None if unavailable."""
-    try:
-        import tree_sitter as ts
-        from tree_sitter import Language
-
-        if name == "javascript":
-            if ext in (".ts", ".tsx"):
-                import tree_sitter_typescript as tsts
-
-                return ts.Parser(Language(tsts.language_typescript()))
-            import tree_sitter_javascript as tsjs
-
-            return ts.Parser(Language(tsjs.language()))
-        if name == "rust":
-            import tree_sitter_rust as tsrust
-
-            return ts.Parser(Language(tsrust.language()))
-        if name == "go":
-            import tree_sitter_go as tsgo
-
-            return ts.Parser(Language(tsgo.language()))
-        if name == "java":
-            import tree_sitter_java as tsjava
-
-            return ts.Parser(Language(tsjava.language()))
-        if name == "kotlin":
-            import tree_sitter_kotlin as tskt
-
-            return ts.Parser(Language(tskt.language()))
-        if name == "swift":
-            import tree_sitter_swift as tssw
-
-            return ts.Parser(Language(tssw.language()))
-        if name == "php":
-            import tree_sitter_php as tsphp
-
-            return ts.Parser(Language(tsphp.language_php()))
-        if name == "csharp":
-            import tree_sitter_c_sharp as tscs
-
-            return ts.Parser(Language(tscs.language()))
-        if name == "cpp":
-            import tree_sitter_cpp as tscpp
-
-            return ts.Parser(Language(tscpp.language()))
-        if name == "ocaml":
-            import tree_sitter_ocaml as tsocaml
-
-            return ts.Parser(Language(tsocaml.language_ocaml()))
-    except ImportError:
-        return None
-    return None
-
-
 # ── tree-sitter extraction ────────────────────────────────────────────────
-
-
-def _ocaml_binding_name(node, src: bytes) -> str | None:
-    """Name of a function-shaped OCaml let_binding; None for plain values."""
-    pattern = node.child_by_field_name("pattern")
-    if pattern is None or pattern.type != "value_name":
-        return None
-    body = node.child_by_field_name("body")
-    is_function = any(c.type == "parameter" for c in node.children) or (
-        body is not None and body.type in ("fun_expression", "function_expression")
-    )
-    return src[pattern.start_byte : pattern.end_byte].decode() if is_function else None
 
 
 def _def_name(node, src: bytes) -> str | None:
     """Extract the defined name from a def node (name field, else declarator dig)."""
-    if node.type == "let_binding":
-        return _ocaml_binding_name(node, src)
     named = node.child_by_field_name("name")
     if named is not None and named.type in _IDENTIFIER_TYPES:
         return src[named.start_byte : named.end_byte].decode()
@@ -261,12 +94,21 @@ def _walk_stop(node, stop_types: frozenset[str]):
             yield from _walk_stop(child, stop_types)
 
 
-def _ts_def_graph(filepath: Path, text: str) -> dict[str, set[str]] | None:
-    """Build {def_name: {called_def_names}} via tree-sitter, or None if no parser."""
-    lang_name, def_types, call_types = _TS_SPECS[filepath.suffix]
-    parser = _load_language(lang_name, filepath.suffix)
+def ts_def_graph(
+    text: str,
+    parser,
+    def_types: frozenset[str],
+    call_types: frozenset[str],
+    def_name=None,
+) -> dict[str, set[str]] | None:
+    """Build {def_name: {called_def_names}} via tree-sitter, or None if no parser.
+
+    Languages call this from their ``defgraph.py`` with their grammar's def and
+    call node types; *def_name(node, src)* replaces the generic name lookup.
+    """
     if parser is None:
         return None
+    name_of = def_name or _def_name
 
     src = text.encode()
     tree = parser.parse(src)
@@ -276,7 +118,7 @@ def _ts_def_graph(filepath: Path, text: str) -> dict[str, set[str]] | None:
     while stack:
         node = stack.pop()
         if node.type in def_types:
-            name = _def_name(node, src)
+            name = name_of(node, src)
             if name:
                 def_nodes.append((name, node))
         stack.extend(node.children)
@@ -291,49 +133,6 @@ def _ts_def_graph(filepath: Path, text: str) -> dict[str, set[str]] | None:
                 callee = _call_name(inner, src)
                 if callee and callee in defined and callee != name:
                     calls[name].add(callee)
-    return calls
-
-
-# ── Python extraction ─────────────────────────────────────────────────────
-
-
-def _py_def_graph(text: str) -> dict[str, set[str]] | None:
-    """Build {def_name: {called_def_names}} for a Python file via ast."""
-    import ast
-
-    try:
-        tree = ast.parse(text)
-    except SyntaxError:
-        return None
-
-    def_nodes: list[tuple[str, ast.AST]] = []
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            def_nodes.append((node.name, node))
-
-    defined = {name for name, _ in def_nodes}
-    calls: dict[str, set[str]] = {name: set() for name in defined}
-    def_ids = {id(n) for _, n in def_nodes}
-
-    def _body_walk(node):
-        """Walk descendants without descending into nested defs."""
-        for child in ast.iter_child_nodes(node):
-            yield child
-            if id(child) not in def_ids:
-                yield from _body_walk(child)
-
-    for name, node in def_nodes:
-        for inner in _body_walk(node):
-            if not isinstance(inner, ast.Call):
-                continue
-            fn = inner.func
-            callee = None
-            if isinstance(fn, ast.Name):
-                callee = fn.id
-            elif isinstance(fn, ast.Attribute):
-                callee = fn.attr
-            if callee and callee in defined and callee != name:
-                calls[name].add(callee)
     return calls
 
 
@@ -370,15 +169,24 @@ def _find_file(target_root: Path, module: str) -> Path | None:
 
 def build_def_graph(filepath: Path) -> dict[str, set[str]] | None:
     """Build the intra-file call graph for one file, or None if unparseable."""
-    if filepath.suffix not in _DEF_GRAPH_EXTS:
+    from audit_code.adapters._registry import LANGUAGES
+
+    steps = next(
+        (
+            lang.def_graph
+            for lang in LANGUAGES
+            if lang.def_graph is not None
+            and filepath.suffix in lang.def_graph.extensions
+        ),
+        None,
+    )
+    if steps is None:
         return None
     try:
         text = filepath.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return None
-    if filepath.suffix == ".py":
-        return _py_def_graph(text)
-    return _ts_def_graph(filepath, text)
+    return steps.build(filepath, text)
 
 
 def run(
