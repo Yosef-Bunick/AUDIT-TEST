@@ -2,7 +2,7 @@
 
 import sys
 
-from audit_code.cli.args import _pop_path_arg
+from audit_code.cli.args import _pop_path_arg, command_index
 from audit_code.core.models import EXIT_PASS
 from audit_code.core.project import find_target_root
 from audit_code.engines.extras import warn_missing
@@ -10,7 +10,7 @@ from audit_code.engines.extras import warn_missing
 
 def _handle_graph() -> None:  # audit: ok (CLI entry point)
     """`graph <file> [+N] [-N] [--json] [--path DIR]` — trace import dependencies."""
-    idx = sys.argv.index("graph")
+    idx = command_index("graph")
     args, root = _pop_path_arg(sys.argv[idx + 1 :])
     if not args or args[0] in ("help", "-H", "--help"):
         print(
@@ -78,5 +78,5 @@ def _handle_callgraph() -> None:  # audit: ok (CLI entry point)
     from audit_code.engines.callgraph import exit_fast
     from audit_code.engines.callgraph import main as callgraph_main
 
-    idx = sys.argv.index("callgraph")
+    idx = command_index("callgraph")
     exit_fast(callgraph_main(sys.argv[idx + 1 :]))

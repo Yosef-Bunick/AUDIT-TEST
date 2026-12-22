@@ -1,6 +1,7 @@
 """Argument helpers shared by the subcommands: path/--json parsing, output."""
 
 import json
+import sys
 from pathlib import Path
 
 
@@ -61,3 +62,34 @@ def _pop_path_arg(args: list[str]) -> tuple[list[str], str | None]:
         rest.append(args[i])
         i += 1
     return rest, root
+
+
+# Options followed by a value (tests/test_cli.py checks this against the parser).
+VALUE_FLAGS = frozenset(
+    {
+        "--path",
+        "-p",
+        "--skip",
+        "-s",
+        "--json",
+        "--sarif",
+        "--junit",
+        "--profile",
+        "--config",
+    }
+)
+
+
+def command_words() -> list[tuple[int, str]]:
+    """``(index, word)`` of each word in sys.argv that is neither an option nor
+    an option's value: in ``--path gate``, ``gate`` is a folder."""
+    words = []
+    for i, arg in enumerate(sys.argv[1:], start=1):
+        if not arg.startswith("-") and sys.argv[i - 1] not in VALUE_FLAGS:
+            words.append((i, arg))
+    return words
+
+
+def command_index(*names: str) -> int:
+    """Where the command (one of *names*) stands in sys.argv."""
+    return next(i for i, word in command_words() if word in names)

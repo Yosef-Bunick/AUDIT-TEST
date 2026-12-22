@@ -3,6 +3,7 @@
 import argparse
 import sys
 
+from audit_code.cli.args import VALUE_FLAGS
 from audit_code.core.config import load_project_config
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
 from audit_code.core.project import find_target_root
@@ -366,24 +367,13 @@ def _expand_bare_words() -> None:
     }
     new_argv = [sys.argv[0]]
     prev_was_value_flag = False
-    value_flags = {
-        "--path",
-        "-p",
-        "--skip",
-        "-s",
-        "--json",
-        "--sarif",
-        "--junit",
-        "--profile",
-        "--config",
-    }
     for arg in sys.argv[1:]:
         if prev_was_value_flag:
             new_argv.append(arg)  # pass through — it's a value, not a flag
             prev_was_value_flag = False
         elif arg.startswith("-") or arg == "gate":
             new_argv.append(arg)
-            prev_was_value_flag = arg in value_flags
+            prev_was_value_flag = arg in VALUE_FLAGS
         else:
             # exact-case first so case-sensitive keys win ('F'->--full),
             # then fall back to the lowercased form ('PHD'->--phd, 'f'->--fix)

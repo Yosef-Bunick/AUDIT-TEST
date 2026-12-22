@@ -5,6 +5,7 @@ import sys
 from collections import namedtuple as _nt  # audit: ok (focus helpers)
 from pathlib import Path
 
+from audit_code.cli.args import command_index
 from audit_code.cli.audit import _expand_bare_words, build_audit_parser, run_audit
 
 _Grp = _nt("_Grp", "files path desc")  # audit: ok (named focus groups)
@@ -118,7 +119,7 @@ def _focus_help() -> None:
 
 
 def _handle_focus() -> None:  # audit: ok (CLI entry point)
-    idx = sys.argv.index("focus")
+    idx = command_index("focus")
     args = sys.argv[idx + 1 :]
     act = args[0] if args else ""
 
@@ -281,7 +282,7 @@ def _focus_run(args: list[str]) -> None:
 
 
 def _handle_ignore() -> None:  # audit: ok (CLI entry point)
-    idx = sys.argv.index("ignore")
+    idx = command_index("ignore")
     args = sys.argv[idx + 1 :]
     act = args[0] if args else "info"
 

@@ -40,6 +40,8 @@
   `src/target/` were skipped as build output.
 - `gate` always failed G1 on Python projects other than this repository: it
   looked for the audit scripts inside the project.
+- `--path gate` (or any folder named like a command) ran that command instead
+  of auditing the folder.
 - C++: `catch (...) { throw; }` was flagged; headers under `include/` did not
   resolve in `graph`; `.hxx` files were never scanned.
 

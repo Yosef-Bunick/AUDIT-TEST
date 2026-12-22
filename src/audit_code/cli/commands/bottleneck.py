@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from audit_code.cli.args import _emit, _split_path_json
+from audit_code.cli.args import _emit, _split_path_json, command_index
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
 from audit_code.core.project import find_target_root
 from audit_code.engines.extras import warn_missing
@@ -213,7 +213,7 @@ def _bottleneck_profile(target: Path, spec: str) -> tuple[dict | None, str]:
 
 def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
     """`bottle [tests|script.py] [--path DIR] [--json FILE]` — find bottlenecks."""
-    idx = next(i for i, a in enumerate(sys.argv) if a in ("bottle", "bottleneck", "B"))
+    idx = command_index("bottle", "bottleneck", "B")
     args = sys.argv[idx + 1 :]
     if args and args[0] in ("help", "-H", "--help"):
         print(

@@ -2,6 +2,7 @@
 
 import sys
 
+from audit_code.cli.args import command_index
 from audit_code.core import encoding_check
 from audit_code.core.audit_shared import normalize_encoding
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
@@ -11,7 +12,7 @@ from audit_code.engines.surgeon import main as surgeon_main
 
 def _handle_fix() -> None:  # audit: ok (CLI entry point)
     """Delegate to surgeon — surgical line-based file edits."""
-    idx = sys.argv.index("surgeon")
+    idx = command_index("surgeon")
     sys.argv = sys.argv[:idx] + sys.argv[idx + 1 :]  # strip 'surgeon'
     surgeon_main()
 
@@ -22,7 +23,7 @@ def _handle_check() -> None:
     Encoding may be several tokens ('GB 18030'); if omitted, the target's
     #encoding (or utf-8) is used.  Path-like args or --path pick the project.
     """
-    idx = sys.argv.index("check")
+    idx = command_index("check")
     args = sys.argv[idx + 1 :]
     if args and args[0] in ("help", "-h", "--help"):
         print(
