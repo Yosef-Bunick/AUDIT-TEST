@@ -1,5 +1,8 @@
 """rust rules for the portable polyglot engine (wiring / phd / runtime)."""
 
+from pathlib import Path
+
+from audit_code.adapters.rust.source import mask_comments, mask_rules
 from audit_code.core.models import Severity
 from audit_code.engines.polyglot.shared_rules import UNBOUNDED
 from audit_code.engines.polyglot.types import LangSpec
@@ -14,10 +17,21 @@ _UNSAFE_RUST = _rule(
 )
 
 
+def _local_defs(path: Path, text: str) -> list[tuple[str, int]]:
+    from audit_code.adapters.rust.phd import local_defs
+
+    return local_defs(path, text)
+
+
 SPEC = LangSpec(
     language="rust",
     extensions=(".rs",),
-    defs=(_defp(r"fn\s+(?P<name>[A-Za-z_]\w*)\s*\(", public=r"\bpub\b"),),
+    # Fallback for a missing grammar; local_defs also knows trait impls,
+    # attributes and tests.
+    defs=(_defp(r"fn\s+(?P<name>[A-Za-z_]\w*)\s*[(<]", public=r"\bpub\b"),),
+    local_defs=_local_defs,
+    mask=mask_comments,
+    mask_rules=mask_rules,
     phd_rules=(
         _rule(
             "poly-rust-unwrap",
@@ -37,15 +51,6 @@ SPEC = LangSpec(
             Severity.MEDIUM,
             '.expect("") with an empty message — panics with no context',
             r'\.expect\s*\(\s*""\s*\)',
-        ),
-        _rule(
-            "poly-rust-async-blocking",
-            Severity.MEDIUM,
-            "blocking call inside async fn — blocks the executor; "
-            "use the async equivalent or spawn_blocking",
-            r"(?s)\basync\s+fn\b[^{;]*\{.{0,600}?"
-            r"\b(?:std::fs::\w+|thread::sleep|std::net::TcpStream::connect"
-            r"|reqwest::blocking)",
         ),
     ),
     runtime_rules=(

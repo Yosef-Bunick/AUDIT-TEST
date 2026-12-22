@@ -16,10 +16,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from audit_code.core.config import (
-    ADAPTER_EXCLUDE_DIRS,
-    TOOL_TIMEOUT,
-)
+from audit_code.core.config import TOOL_TIMEOUT, is_build_dir
 from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 
 # Per-file checkers (one subprocess per file) stop after this many files so a
@@ -81,12 +78,13 @@ def iter_source_files(
     root: Path, extensions: tuple, extra_excludes: set[str] | None = None
 ):
     """Yield files under root (root-level included) with pruned walk."""
-    excludes = ADAPTER_EXCLUDE_DIRS
-    if extra_excludes:
-        excludes = excludes | extra_excludes
+    extras = extra_excludes or set()
     exts = tuple(extensions)
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in excludes]
+        here = Path(dirpath)
+        dirnames[:] = [
+            d for d in dirnames if d not in extras and not is_build_dir(here, d)
+        ]
         for fn in filenames:
             if fn.endswith(exts):
                 yield Path(dirpath) / fn

@@ -49,7 +49,7 @@ src/audit_code/
       defgraph.py          def graph: def and call node types
       tools/               linters that only check this language
       ...                  anything else only this language needs
-                           (ocaml: gate.py, bottleneck.py, hooks.py,
+                           (ocaml, rust, cpp: gate.py, hooks.py,
                             coverage.py, profile.py, callgraph.py, ...)
   integrations/          tools that cover many languages: semgrep, megalinter
   reporting/             JSON, SARIF and JUnit output
@@ -72,6 +72,7 @@ language does not support it:
 | `bottleneck` | `bottle` | `BottleneckSteps`: static findings, suite timing |
 | `load_callgraph`, `parse_backtrace` | `callgraph` | add the language to the call graph; read its backtraces |
 | `profile` | `profile`, `compare` | per-file stats |
+| `packages` | every command | import names of the language's pip extra; missing ones are reported with the install command |
 
 The list is explicit on purpose. Auto-discovery would hide which languages
 are wired up, and the wiring audit would report every language as dead code.

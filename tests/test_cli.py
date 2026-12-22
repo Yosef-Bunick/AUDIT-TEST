@@ -154,21 +154,37 @@ def test_all_three_report_formats_written(tmp_path, capsys):
         (["audit-code", "--min", "gate"], True),  # first positional is 'gate'
         (["audit-code"], False),
         (["audit-code", "--min"], False),
-        # Known quirk: a flag VALUE named 'gate' (--path gate) looks
-        # positional to _is_gate_mode. Use --path=./gate to disambiguate.
-        pytest.param(
-            ["audit-code", "--path", "gate"],
-            False,
-            marks=pytest.mark.xfail(
-                reason="flag values are indistinguishable from positionals",
-                strict=True,
-            ),
-        ),
+        (["audit-code", "--path", "gate"], False),  # a folder named gate
+        (["audit-code", "-p", "gate", "gate"], True),
+        (["audit-code", "-p", ".", "gate"], True),
     ],
 )
 def test_is_gate_mode(monkeypatch, argv, expected):
     monkeypatch.setattr(sys, "argv", argv)
     assert cli_dispatch._is_gate_mode() is expected
+
+
+def test_value_flags_match_the_parser():
+    from audit_code.cli.args import VALUE_FLAGS
+
+    parser = cli_audit.build_audit_parser()
+    takes_value = {
+        option
+        for action in parser._actions
+        if action.nargs != 0
+        for option in action.option_strings
+    }
+    assert takes_value == VALUE_FLAGS
+
+
+@pytest.mark.parametrize("name", ["graph", "focus", "ignore", "surgeon", "bottle"])
+def test_a_folder_named_like_a_command_is_a_folder(monkeypatch, name):
+    from audit_code.cli.args import command_index, command_words
+
+    monkeypatch.setattr(sys, "argv", ["audit-code", "--path", name, "--min"])
+    assert command_words() == []
+    monkeypatch.setattr(sys, "argv", ["audit-code", "--path", name, name, "x"])
+    assert command_index(name) == 3
 
 
 # ── graph honours --path (it used to always walk the cwd) ──

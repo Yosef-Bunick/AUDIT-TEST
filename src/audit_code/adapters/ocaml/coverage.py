@@ -19,12 +19,10 @@ import tree_sitter_ocaml as tsocaml
 
 from audit_code.adapters.ocaml.dune_files import dune_files, strip_comments
 from audit_code.adapters.ocaml.phd import _is_function_binding, _walk
+from audit_code.engines.line_coverage import parse_cobertura
 
 _PARSER = ts.Parser(ts.Language(tsocaml.language_ocaml()))
 _INSTRUMENTED = re.compile(r"\(\s*instrumentation\b[^;]*?\(\s*backend\s+bisect_ppx")
-_CLASS = re.compile(r'<class\b[^>]*\bfilename="([^"]+)"')
-_NUMBER = re.compile(r'\bnumber="(\d+)"')
-_HITS = re.compile(r'\bhits="(\d+)"')
 
 
 def is_test_file(rel: str) -> bool:
@@ -45,24 +43,6 @@ def instrumented(root: Path) -> bool:
         )
         for p in dune_files(root)
     )
-
-
-def parse_cobertura(xml: str) -> dict[str, dict[int, int]]:
-    """``{filename: {line: hits}}`` from Cobertura XML (regex, no XML parser:
-    the format is flat and this avoids an XML-parsing attack surface)."""
-    cov: dict[str, dict[int, int]] = {}
-    current: dict[int, int] | None = None
-    for m in re.finditer(r"<class\b[^>]*>|<line\b[^>]*>", xml):
-        tag = m.group(0)
-        cls = _CLASS.match(tag)
-        if cls:
-            current = cov.setdefault(cls.group(1).replace("\\", "/"), {})
-            continue
-        num, hits = _NUMBER.search(tag), _HITS.search(tag)  # any attribute order
-        if num and hits and current is not None:
-            n = int(num.group(1))
-            current[n] = max(current.get(n, 0), int(hits.group(1)))
-    return cov
 
 
 def collect(root: Path, run, timeout: int = 1800):
@@ -111,32 +91,3 @@ def function_spans(src: bytes) -> list[tuple[str, int, int]]:
             name = src[pat.start_byte : pat.end_byte].decode() if pat else "?"
             spans.append((name, n.start_point[0] + 1, n.end_point[0] + 1))
     return spans
-
-
-def uncovered(root: Path, cov: dict, ml_src: dict):
-    """Changed (or, with ``None`` line sets, all) code that never ran.
-
-    *ml_src*: ``{rel: set(lines) | None}``. Returns ``(functions, dead_lines,
-    absent)``: ``[(rel, line, name)]`` for functions whose instrumented lines
-    all have zero hits, ``{rel: [lines]}`` for changed lines with zero hits,
-    and the files missing from the report entirely.
-    """
-    functions: list[tuple[str, int, str]] = []
-    dead_lines: dict[str, list[int]] = {}
-    absent: list[str] = []
-    for rel, lines in sorted(ml_src.items()):
-        hits = cov.get(rel)
-        if not hits:
-            absent.append(rel)
-            continue
-        for name, a, b in function_spans((root / rel).read_bytes()):
-            span = range(a, b + 1)
-            if lines is not None and not any(ln in lines for ln in span):
-                continue
-            counts = [hits[ln] for ln in span if ln in hits]
-            if counts and not any(counts):
-                functions.append((rel, a, name))
-        dead = sorted(ln for ln in (lines or ()) if hits.get(ln) == 0)
-        if dead:
-            dead_lines[rel] = dead
-    return functions, dead_lines, absent

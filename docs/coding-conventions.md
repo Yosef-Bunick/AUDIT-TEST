@@ -123,7 +123,7 @@ Built-in defaults (`.venv`, `venv`, `__pycache__`, `.git`, `node_modules`, `dist
 - Self-audit: `audit-test full` — modules: encoding, python-syntax, wiring, phd, runtime, suite, quality, lint, black, semgrep, bandit
 - Quick fix: `audit-test fix` (~1s, black + ruff format only)
 - Surgical fix: `audit-test surgeon replace file.py 170 "new line"` — line-based edits
-- Install: `pip install -e . --break-system-packages`
+- Install: `pip install -e ".[all]" --break-system-packages`
 - Commit format: short descriptive message, no version prefix needed
 - Push may need Windows terminal (WSL lacks GitHub creds)
 - Aliases: `audit-test`, `audit-code`, `audit-tests`, `a-` all identical

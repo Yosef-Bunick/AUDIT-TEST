@@ -31,7 +31,7 @@ class SqlAdapter(LanguageAdapter):
     language = "sql"
     extensions = (".sql",)
     marker_files = ()
-    tool_hint = "pip install sqlfluff"
+    tool_hint = "pip install 'audit-test[sql]'"
 
     @classmethod
     def check_files(cls, root: Path, files: list):

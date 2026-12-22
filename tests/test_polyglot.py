@@ -691,11 +691,14 @@ def test_sql_update_with_where_is_clean(tmp_path):
     assert "poly-sql-update-all" not in _ids(res)
 
 
-def test_cpp_unsafe_and_no_wiring(tmp_path):
+def test_cpp_unsafe_and_static_wiring(tmp_path):
     res = _run(tmp_path, "phd", "cpp", "a.c", "char b[8]; gets(b);\n")
     assert "poly-unsafe-c" in _ids(res)
     wired = _run(tmp_path, "wiring", "cpp", "a.c", "static void helper() {}\n")
-    assert wired.findings == []  # C/C++ wiring intentionally disabled
+    assert _ids(wired) == {"poly-wiring-dead"}
+    # external linkage: another file or program may call it
+    wired = _run(tmp_path, "wiring", "cpp", "a.c", "void api() {}\n")
+    assert wired.findings == []
 
 
 # ── JS/TS AST rules (tree-sitter) ──────────────────────────────────────────
@@ -1052,7 +1055,7 @@ def test_rust_async_blocking_io(tmp_path):
         "a.rs",
         'async fn f() { let d = std::fs::read("x"); }\n',
     )
-    assert "poly-rust-async-blocking" in _ids(res)
+    assert "rs-ast-blocking-in-async" in _ids(res)
 
 
 def test_rust_clone_in_loop(tmp_path):
@@ -1735,6 +1738,22 @@ def test_collect_dead_symbols_covers_portable_languages(tmp_path):
         "ocaml"
     }
     assert all({"name", "file", "line", "kind"} <= d.keys() for d in dead)
+
+
+def test_readme_ast_rule_count_matches_packs():
+    """Same for the tree-sitter packs: every `<lang>-ast-<rule>` id they name."""
+    import re
+    from pathlib import Path
+
+    repo = Path(__file__).resolve().parents[1]
+    ids: set[str] = set()
+    for path in (repo / "src/audit_code/adapters").glob("*/*.py"):
+        ids |= set(
+            re.findall(r'"([a-z]+-ast-[a-z0-9-]+)"', path.read_text(encoding="utf-8"))
+        )
+    readme = (repo / "README.md").read_text(encoding="utf-8")
+    m = re.search(r"AST pass\*\* — (\d+)\s+structural rules", readme)
+    assert m and int(m.group(1)) == len(ids)
 
 
 def test_readme_rule_count_matches_specs():

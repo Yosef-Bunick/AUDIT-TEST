@@ -3,12 +3,13 @@
 import sys
 from pathlib import Path
 
+from audit_code.cli.args import command_index
 from audit_code.core.models import EXIT_PASS
 
 
 def _handle_scan() -> None:  # audit: ok (CLI entry point)
     """`scan <file> <line|start:end> [+N] [-N]` — show context around a line."""
-    idx = sys.argv.index("scan")
+    idx = command_index("scan")
     args = sys.argv[idx + 1 :]
     if not args or args[0] in ("help", "-H", "--help"):
         print(

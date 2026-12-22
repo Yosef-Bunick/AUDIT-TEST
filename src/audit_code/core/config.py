@@ -47,6 +47,30 @@ ADAPTER_EXCLUDE_DIRS = EXCLUDE_DIRS | {
     ".vscode",
 }
 
+# Names that are build output almost everywhere, but hold Rust sources inside a
+# crate's src/ (src/bin/ is where its programs live).
+_CARGO_SOURCE_DIRS = {"bin", "target"}
+
+
+def is_build_dir(parent: Path, name: str) -> bool:
+    """Is ``parent/name`` a directory language adapters must not scan?"""
+    if name not in ADAPTER_EXCLUDE_DIRS:
+        return False
+    return not (
+        name in _CARGO_SOURCE_DIRS
+        and parent.name == "src"
+        and (parent.parent / "Cargo.toml").is_file()
+    )
+
+
+def in_build_dir(root: Path, rel: str) -> bool:
+    """Does the file *rel* (relative to *root*) lie inside a build directory?"""
+    parts = Path(rel).parts[:-1]
+    return any(
+        is_build_dir(root.joinpath(*parts[:i]), name) for i, name in enumerate(parts)
+    )
+
+
 # ── Project config defaults ──
 
 DEFAULTS = {

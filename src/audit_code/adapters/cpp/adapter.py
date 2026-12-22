@@ -14,8 +14,8 @@ from audit_code.adapters.base import (
     run_tool,
     which,
 )
+from audit_code.adapters.cpp.source import EXTENSIONS, UNIT_EXTENSIONS
 
-_UNIT_EXTS = (".c", ".cc", ".cpp", ".cxx")
 _GCC_ERR = re.compile(r"^(.*?):(\d+):(?:\d+:)?\s*(?:fatal )?error:\s*(.*)$")
 _CL_ERR = re.compile(r"^(.*?)\((\d+)\):\s*(?:fatal )?error\s+C\d+:\s*(.*)$")
 _MISSING_HDR = ("No such file or directory", "file not found", "Cannot open include")
@@ -25,7 +25,7 @@ class CppAdapter(LanguageAdapter):
     """Language adapter for C/C++ projects."""
 
     language = "cpp"
-    extensions = _UNIT_EXTS + (".h", ".hpp", ".hh")
+    extensions = EXTENSIONS
     marker_files = ("CMakeLists.txt", "Makefile", "meson.build")
     tool_hint = "install gcc/clang (or MSVC cl.exe on PATH)"
 
@@ -37,7 +37,7 @@ class CppAdapter(LanguageAdapter):
         if not cc_cxx and not cc_c and not cl:
             return cls.skip("no C/C++ compiler found — cannot check syntax", True)
 
-        units = [f for f in files if f.suffix in _UNIT_EXTS]
+        units = [f for f in files if f.suffix in UNIT_EXTENSIONS]
         headers = len(files) - len(units)
         if not units:
             return cls.skip(

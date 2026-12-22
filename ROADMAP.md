@@ -7,14 +7,14 @@
 | **python** | ✓ | ✓ 55 deep | ✓ deep | ✓ deep | ✓ deep | ✓ 5 tools | ✓ imports | **7/7** |
 | **javascript** | ✓ | ✓ 15+9 | ✓ 2 | ✓ | ✓ 9 | ✓ eslint,prettier | ✓ imports | **7/7** |
 | **typescript** | ✓ | ✓ 15+9 | ✓ 2 | ✓ | ✓ 9 | ✓ eslint | ✓ imports | **7/7** |
-| **rust** | ✓ | ✓ 5+10 | ✓ 2 | ✓ | ✓ 10 | ✓ clippy,rustfmt | ✓ imports | **7/7** |
+| **rust** | ✓ | ✓ 4+16 | ✓ 2 | ✓ | ✓ 16 | ✓ clippy,rustfmt | ✓ imports | **7/7** |
 | **go** | ✓ | ✓ 5+9 | ✓ 2 | ✓ | ✓ 9 | ✓ go-vet,golangci | ✓ imports | **7/7** |
 | **java** | ✓ | ✓ 8+9 | ✓ 2 | ✓ | ✓ 9 | ✓ checkstyle,pmd | ✓ imports | **7/7** |
 | **csharp** | ✓ | ✓ 7+9 | ✓ 2 | ✓ | ✓ 9 | ✓ dotnet-format | ✓ imports | **7/7** |
 | **kotlin** | ✓ | ✓ 5+9 | ✓ 2 | ✓ | ✓ 9 | ✓ detekt | ✓ imports | **7/7** |
 | **swift** | ✓ | ✓ 4+9 | ✓ 1 | ✓ | ✓ 9 | ✓ swiftlint | ✓ imports | **7/7** |
 | **php** | ✓ | ✓ 6+9 | ✓ 2 | ✓ | ✓ 9 | ✓ phpstan | ✓ imports | **7/7** |
-| **cpp** | ✓ | ✓ 6+9 | ✓ 1 | — | ✓ 9 | ✓ clang-tidy,cppcheck | ✓ includes | **6/7** |
+| **cpp** | ✓ | ✓ 6+13 | ✓ 1 | ✓ internal linkage | ✓ 13 | ✓ clang-tidy,cppcheck | ✓ includes | **7/7** |
 | **ruby** | ✓ | ✓ 3 | ✓ 2 | ✓ | — | ✓ rubocop | — | **5/7** |
 | **dart** | ✓ | ✓ 1 | ✓ 2 | ✓ | — | ✓ dart-analyze | — | **5/7** |
 | **scala** | ✓ | ✓ 2 | ✓ 2 | ✓ | — | ✓ scalafix | — | **5/7** |
@@ -414,7 +414,7 @@ Source: [awesome-skills/code-review-skill](https://github.com/awesome-skills/cod
 |---|---|---|---|
 | `expect()` with empty message | Panic with no context | Crash | ✓ poly-rust-expect-empty |
 | `Arc<Mutex<T>>` where `&mut` suffices | Unnecessary heap allocation | Perf | deferred — needs borrow analysis |
-| `async fn` with blocking I/O | `std::fs::read`, `thread::sleep` | Blocks executor | ✓ poly-rust-async-blocking |
+| `async fn` with blocking I/O | `std::fs::read`, `thread::sleep` | Blocks executor | ✓ rs-ast-blocking-in-async |
 | `unsafe` block without `// SAFETY:` comment | No invariants documented | Safety | ✓ covered — poly-rust-unsafe-block / rs-ast-unsafe flag every unsafe block |
 
 ### Java extras
@@ -536,7 +536,7 @@ How many of the 21 languages cover each area, and which are missing:
 | Syntax | 20/21 | css |
 | PhD | 19/21 | html, css (css is runtime-only by design) |
 | Runtime | 20/21 | html |
-| Wiring | 16/21 | cpp, haskell, sql, html, css |
+| Wiring | 17/21 | haskell, sql, html, css |
 | AST rules | 12/21 | ruby, dart, scala, elixir, zig, lua, haskell, sql, html, css |
 | Linter | 20/21 | sql |
 | Graph | 11/21 | ruby, dart, scala, elixir, zig, lua, haskell, sql, html, css |

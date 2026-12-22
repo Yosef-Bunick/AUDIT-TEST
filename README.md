@@ -14,27 +14,33 @@ linters across 22 languages. All in one shot. Zero config needed.
 
 ## Install
 
+Install what your project needs, by language:
+
 ```powershell
-pip install audit-test
+pip install "audit-test[python]"
+pip install "audit-test[rust]"
+pip install "audit-test[cpp]"           # C and C++
+pip install "audit-test[python,rust]"   # several at once
+pip install "audit-test[all]"           # every language, plus semgrep
 ```
+
+| Extra | What it adds |
+|---|---|
+| `python` | ruff, bandit, mypy, black, coverage, pip-audit, mutmut, pytest-xdist |
+| `javascript` (or `typescript`), `rust`, `go`, `java`, `csharp`, `kotlin`, `swift`, `php`, `cpp`, `ocaml` | that language's tree-sitter grammar, which the deep rules, `callgraph`, `profile` and `gate` use |
+| `sql` | sqlfluff |
+| `all` | all of the above and semgrep |
+
+Plain `pip install audit-test` has no dependencies (one small one on Python 3.10).
+It runs the built-in Python audits and the portable rules for every language. When a
+project needs an extra you don't have, every command says so and prints the line to
+run, and a partial check that found nothing shows as **SKIP**, not as a pass.
 
 That gives you four identical commands: `audit-test`, `audit-code`,
 `audit-tests` and the short `a-`:
 
 ```powershell
 a- v            # same as audit-test v
-```
-
-This pulls the core Python linters automatically (**ruff, bandit, mypy, black,
-coverage**) plus the tree-sitter grammars behind the deep polyglot AST rules
-(JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++, OCaml) — so the Python audit **and**
-the deep multi-language rules work out of the box, no separate setup.
-
-Want the heavier / niche scanners too (semgrep, pip-audit CVE scan, mutmut
-mutation testing, sqlfluff)?
-
-```powershell
-pip install audit-test[all]
 ```
 
 > Non-Python linters (ESLint, Prettier, clippy, go vet, clang-tidy, …) are
@@ -46,7 +52,7 @@ Or from source:
 ```powershell
 git clone https://github.com/Yosef-Bunick/AUDIT-TEST.git
 cd AUDIT-TEST
-pip install -e .          # or  pip install -e ".[all]"
+pip install -e ".[all]"   # or only your languages: ".[python]"
 ```
 
 ### Windows: `audit-test` not recognized
@@ -291,6 +297,21 @@ or lines that never execute. There is no OCaml G4 (mutation testing): the
 verdict lists it as NOT proven, and anything else that cannot run is listed the
 same way — never counted as a pass.
 
+Rust and C/C++ changes get all five rungs:
+
+| Gate | Rust (`.rs`) | C / C++ |
+|---|---|---|
+| G0 syntax | tree-sitter grammar | tree-sitter grammar; in a CMake project, files it cannot read (macros) are left to G2's compiler |
+| G1 static | Rust rules, HEAD vs changes | C/C++ rules, HEAD vs changes |
+| G2 suite | `cargo test --workspace` | CMake build, then `ctest`; an empty suite fails |
+| G3 execution | `cargo llvm-cov` (`cargo install cargo-llvm-cov`) | gcov, so the project must build with GCC |
+| G4 mutation | built in: small bugs in the changed lines, each one compiled and tested | same |
+
+G2 fails closed without cargo and a `Cargo.toml`, or CMake and a
+`CMakeLists.txt`. Without its tool, G3 is listed as NOT proven, and so is code
+the compiler never emitted (an unused C++ template, or code compiled out on this platform). Mutants that do not
+compile are left out of the G4 score.
+
 ### Project profiling
 
 Read and AST-parse every source file **once** to size up a project, or rank
@@ -311,7 +332,8 @@ architecture (monolith vs modular + pipeline stages), runtime/performance
 signals, and — when configured — capability keyword buckets. `compare` lays
 that out as one row per subproject; `--audit` adds a HIGH-findings column.
 Python and OCaml sources are both profiled (for OCaml a module counts as a
-class and the `.mli` decides the public API); `--audit` counts HIGHs from every
+class and the `.mli` decides the public API), and so are Rust (`pub` items) and
+C/C++ (functions other files can link to, `public` methods); `--audit` counts HIGHs from every
 detected language.
 
 Domain vocabulary is **config-driven, never hardcoded**. With no config only
@@ -424,6 +446,16 @@ value aliases (`let f = M.g`), module aliases (`module T = Other_file`) and
 dune's `Lib.Module` wrapping; everything else counts as external. All OCaml
 edges are L1. Calls through functors or first-class modules are not resolved.
 
+Rust and C/C++ join it the same way. Rust paths follow `use` lines, globs,
+re-exports and the crate layout, and calls inside macros (`assert_eq!(f(1), 2)`)
+count. C++ names are looked up through classes, bases, namespaces and `using`;
+overloads are told apart by argument count, and `static` functions stay in their
+file. Method calls resolve when the receiver's type is written down (parameters,
+declarations, fields, return types), seen through `Box`/`Option`,
+`unique_ptr`/`vector` and the like. A call on a trait or a virtual method also
+gets an **L2** edge to each implementation. Generic receivers, closure
+parameters and C macros are not resolved.
+
 ```powershell
 audit-test callgraph                              # summary: nodes, edges by level, unresolved calls
 audit-test callgraph --callers Engine.step        # who calls it (depth 3; --depth N)
@@ -442,7 +474,8 @@ audit-test callgraph --json --no-text             # same, without node source te
 `--from-traceback` reads a Python traceback or pytest's own failure report
 (saved output of a failing `pytest` run works as-is), or an OCaml backtrace
 (`Raised at … in file "x.ml", line N` / `Called from …`; run with
-`OCAMLRUNPARAM=b`). Localization walks both
+`OCAMLRUNPARAM=b`), a Rust panic (with `RUST_BACKTRACE=1`, else just the panic
+site), or an AddressSanitizer, gdb or Valgrind stack. Localization walks both
 ways from every frame — up to callers, down to callees — and flags the
 functions whose return values flowed into the crashing line (`feeds-crash`):
 the usual culprit has already returned, so it is not on the stack. Candidates
@@ -501,6 +534,10 @@ On a dune project `bottle tests` runs `dune test --force` with a trace file and
 ranks the slowest commands it spawned (test executables, compiler steps) — no
 scalene needed (dune 3.22+'s csexp trace is converted with `dune trace cat`).
 
+Rust projects too: BOTTLE2 is a blocking call (`std::fs`, `thread::sleep`, …) in
+async code, BOTTLE1 an `.await` inside a `for` loop, and `bottle tests` ranks the
+slowest `cargo test` binaries, compile time excluded.
+
 The runtime profile needs `pip install scalene` and reports the top-15 lines
 by CPU % / peak memory. Exit code is 1 when any BOTTLE2 (HIGH) finding exists.
 
@@ -544,7 +581,7 @@ Other fast paths: `audit-test min` runs only wiring + phd + quality.
   via ThreadPoolExecutor (6× faster quality module in full mode)
 - **Background suite**: pytest suite starts immediately and overlaps with all
   other audits — results display inline at the end
-- **pytest-xdist**: `audit-test[all]` includes `pytest-xdist`. Suite auto-detects
+- **pytest-xdist**: `audit-test[python]` includes `pytest-xdist`. Suite auto-detects
   it and runs `pytest -n auto`. Falls back to sequential if absent.
 - **Background linters**: lint, black, semgrep, bandit, deps run concurrently
   with wiring/phd/runtime
@@ -603,9 +640,9 @@ pass:
 | JS / TS | `package.json`, `*.js`, `*.ts` | `node --check`; TS via `tsc --noEmit` (TS1xxx only) | `npm test` (real script only) | ✓ |
 | Java | `pom.xml`, `build.gradle`, `*.java` | `javac -proc:none` (parse errors only; classpath noise not judged) | `mvn test` / `gradlew test` | ✓ |
 | Go | `go.mod`, `*.go` | `gofmt -l -e` (parse + format drift) | `go test ./...` | ✓ |
-| Rust | `Cargo.toml`, `*.rs` | `cargo check` | `cargo test` | ✓ |
+| Rust | `Cargo.toml`, `*.rs` | `cargo check` | `cargo test` | ✓ AST³ |
 | C# | `*.cs` | `dotnet build` (SKIP if restore fails) | `dotnet test` | ✓ |
-| C / C++ | `CMakeLists.txt`, `Makefile`, `*.c(pp)` | `gcc/clang -fsyntax-only` or `cl /Zs` per unit | `ctest` (if `build/` exists) | phd/runtime¹ |
+| C / C++ | `CMakeLists.txt`, `Makefile`, `*.c(pp)` | `gcc/clang -fsyntax-only` or `cl /Zs` per unit | `ctest` (if `build/` exists) | ✓ AST³ |
 | Kotlin | `*.kt`, `*.kts` | `kotlinc` | `gradlew test` | ✓ |
 | Swift | `*.swift` | `swiftc -typecheck` | `swift test` | ✓ |
 | PHP | `*.php`, `*.phtml` | `php -l` | `vendor/bin/phpunit` | ✓ |
@@ -622,9 +659,9 @@ pass:
 
 ¹ Wiring/phd/runtime via the [Polyglot audits](#polyglot-audits) engine —
 portable rules for every language, plus a **deep tree-sitter AST pass** for
-JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++ and OCaml. C/C++, Haskell and
-SQL get phd + runtime but not wiring (linkage/exports make dead-symbol
-detection unreliable there).
+JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++ and OCaml. Haskell and
+SQL get phd + runtime but not wiring (exports make dead-symbol detection
+unreliable there).
 
 ² OCaml wiring reads exports from the `.mli`: only top-level values an
 interface hides can be flagged dead; an `.ml` with no `.mli` (or whose `.mli`
@@ -646,6 +683,15 @@ The `opam-deps` step is the counterpart of `deps`: every library a dune
 `depends` — MEDIUM in shipped stanzas, INFO in dev-only ones (benchmarks,
 examples).
 
+³ Comments and strings never count as code in Rust or C/C++, and Rust test code
+is left out of the rules. C/C++ wiring covers `static` and anonymous-namespace
+functions in source files, the only ones no other file can call. Beyond the
+usual rules, both packs flag SQL built from strings (HIGH), locks taken in
+opposite order by two functions, identical function bodies, and tests that
+assert nothing (INFO). Crates pinned in `Cargo.lock` are checked against OSV
+(RustSec) by the `cargo-osv` step: vulnerabilities HIGH, unsound APIs MEDIUM,
+unmaintained crates INFO.
+
 Restrict detection with `[audit] languages = ["python", "go"]` in
 `audit-code.toml` (empty list = auto-detect all).
 
@@ -653,17 +699,17 @@ Restrict detection with `[audit] languages = ["python", "go"]` in
 
 The deep audits go multi-language in two tiers. Python keeps its full
 55-rule `ast` engine; every other language gets a **dependency-free, portable
-rule set** (92 phd + 34 runtime regex rules across 20 languages) driven by a per-language
+rule set** (91 phd + 34 runtime regex rules across 20 languages) driven by a per-language
 `LangSpec` (file extensions, how a definition looks, which rules apply).
 Detection is by extension in a single tree walk, so a language needs **no
 toolchain** — pure-Kotlin or pure-Elixir repos are scanned out of the box.
 
-On top of that, ten languages get a **deep tree-sitter AST pass** — 76
+On top of that, ten languages get a **deep tree-sitter AST pass** — 101
 structural rules that regex can't reach: `useState` state that's never read,
 empty catch blocks found by node type (not brace-guessing), unsafe casts,
-`goto`, `using namespace` in headers, god functions, and more. The grammars
-ship with the package; if one is missing at runtime, that language's AST pass
-reports an explicit `SKIP` note — never a silent downgrade.
+`goto`, `using namespace` in headers, god functions, and more. Each grammar
+comes with its language's extra (`audit-test[rust]`); without it, that
+language's AST pass reports an explicit `SKIP` — never a silent downgrade.
 
 **21 languages** carry rules today:
 
@@ -677,7 +723,8 @@ What each portable audit looks for:
 - **wiring** — dead symbols: a definition (function/class/method) whose name is
   never referenced anywhere else. Conservative — exported/`pub`/capitalised API
   and entry points are never flagged, so it under-reports rather than cries wolf.
-  (Disabled for C/C++, Haskell and SQL, where linkage/exports make it unreliable.)
+  In C/C++ only functions with internal linkage are judged. (Disabled for Haskell
+  and SQL, where exports make it unreliable.)
 - **phd** — swallowed errors (empty `catch`), catch-all handlers, dynamic code
   execution (`eval`, `new Function`, `Code.eval`, `load`), hardcoded secrets,
   JS loose equality and React-hooks misuse, Go `if err != nil {}` and
@@ -805,9 +852,9 @@ Grep the codebase for the current list, or see [ROADMAP.md](ROADMAP.md#needs-fix
 | JS / TS | `eslint`, `prettier` |
 | Java | `checkstyle`, `pmd` |
 | Go | `go vet`, `golangci-lint` |
-| Rust | `cargo clippy`, `rustfmt` |
+| Rust | `cargo clippy`, `rustfmt`, `cargo-osv` advisory scan of `Cargo.lock` (network), `rust-coverage` functions never run under `cargo test` (cargo-llvm-cov) |
 | C# | `dotnet format` |
-| C / C++ | `clang-tidy`, `cppcheck` |
+| C / C++ | `clang-tidy`, `cppcheck`, `cpp-coverage` functions never run under `ctest` (CMake + GCC; builds the project, so only when selected by name) |
 | HTML / CSS | `htmlhint`, `stylelint` |
 | SQL | `sqlfluff` |
 | PHP | `phpstan` |

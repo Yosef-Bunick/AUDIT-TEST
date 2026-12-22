@@ -52,6 +52,14 @@ class LangSpec:
     # the wiring scan run, so prose inside a comment is neither a finding nor
     # a "reference". Shared rules (debt markers, secrets) still see raw text.
     mask: Callable[[str], str] | None = None
+    # (relative path, text) -> text for the phd/runtime rules, when they need
+    # more hidden than ``mask`` hides (string contents, test code). Wiring keeps
+    # using ``mask``: a name inside a string can still be a real reference.
+    mask_rules: Callable[[str, str], str] | None = None
+    # (path, text) -> [(name, line)]: the definitions nothing outside the
+    # project can reach, found by the language's own parser. Replaces ``defs``;
+    # a missing grammar (ModuleNotFoundError) falls back to them.
+    local_defs: Callable[[Path, str], list[tuple[str, int]]] | None = None
     # (path, corpus, root) -> True for a file whose every definition is public
     # API (e.g. an OCaml library .ml with no .mli): wiring flags nothing there.
     exports_all: Callable[[Path, dict[Path, str], Path], bool] | None = None

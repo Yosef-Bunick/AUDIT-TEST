@@ -2,10 +2,11 @@
 
 import sys
 
-from audit_code.cli.args import _emit, _split_path_json
+from audit_code.cli.args import _emit, _split_path_json, command_index
 from audit_code.core.config import load_project_config
 from audit_code.core.models import EXIT_PASS
 from audit_code.core.project import find_target_root
+from audit_code.engines.extras import warn_missing
 from audit_code.engines.profiler import (
     classify_dead_symbols,
     compare_projects,
@@ -34,7 +35,7 @@ def _profile_summary(name: str, prof: dict) -> str:
 
 def _handle_profile() -> None:  # audit: ok (CLI entry point)
     """`profile [--path DIR] [--json FILE]` — profile one project."""
-    idx = sys.argv.index("profile")
+    idx = command_index("profile")
     args = sys.argv[idx + 1 :]
     if args and args[0] in ("help", "-H", "--help"):
         print(
@@ -50,6 +51,7 @@ def _handle_profile() -> None:  # audit: ok (CLI entry point)
     root, json_file, _ = _split_path_json(args)
     target = find_target_root(root)
     cfg = load_project_config(target)
+    warn_missing(target)
     prof = profile_project(target, config=cfg)
     _emit(prof, json_file, _profile_summary(target.name, prof))
     sys.exit(EXIT_PASS)
@@ -87,7 +89,7 @@ def _compare_table(results: dict[str, dict]) -> str:
 
 def _handle_compare() -> None:  # audit: ok (CLI entry point)
     """`compare [--path ROOT] [--skip a,b] [--json FILE]` — profile subdirs."""
-    idx = sys.argv.index("compare")
+    idx = command_index("compare")
     args = sys.argv[idx + 1 :]
     if args and args[0] in ("help", "-H", "--help"):
         print(
@@ -117,6 +119,7 @@ def _handle_compare() -> None:  # audit: ok (CLI entry point)
     root, json_file, _ = _split_path_json(filtered)
     target = find_target_root(root)
     cfg = load_project_config(target)
+    warn_missing(target)
     results = compare_projects(target, skip, config=cfg, include_audit=include_audit)
     if not results:
         print(f"no subprojects found under {target}")
@@ -146,7 +149,7 @@ def _deadcode_summary(result: dict) -> str:
 
 def _handle_deadcode() -> None:  # audit: ok (CLI entry point)
     """`deadcode [--path DIR] [--json FILE]` — classify wiring's dead symbols."""
-    idx = sys.argv.index("deadcode")
+    idx = command_index("deadcode")
     args = sys.argv[idx + 1 :]
     if args and args[0] in ("help", "-H", "--help"):
         print(

@@ -70,12 +70,12 @@ C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindin
 ## Project Knowledge
 
 ### audit-code
-- Test: `python -m pytest -q -p no:logfire` (~725 tests; the broken logfire
+- Test: `python -m pytest -q -p no:logfire` (~1060 tests; the broken logfire
   plugin blocks collection without that flag)
 - Self-audit (finish every change with it):
   `python -m black … && python -m ruff check … && python -m pytest -q -p no:logfire && python -m audit_code --phd --wiring --quality --path src/audit_code`
   — wiring/phd must be clean, 0 HIGH
-- Install: `pip install -e . --break-system-packages`
+- Install: `pip install -e ".[all]" --break-system-packages`
 - Push from Windows (WSL lacks GitHub creds)
 - PyPI: push `v*` tag, version must match pyproject.toml + `__init__.py`
 
@@ -84,8 +84,8 @@ C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindin
 - Python phd: 60+ `ast` rules (incl. SEC8 MongoDB, AUTH1 FastAPI, LANG1 temp,
   BOTTLE1 await-in-loop, BOTTLE2 sync-in-async); polyglot: 80+ phd + 32 runtime
   regex rules (incl. K8s/YAML, Mongo injection, T-SQL exec)
-- Deep tree-sitter AST pass (76 rules) for JS/TS, Rust, Go, Java, C#, Kotlin,
-  Swift, PHP, C/C++, OCaml — grammars are core deps in pyproject.toml
+- Deep tree-sitter AST pass (101 rules) for JS/TS, Rust, Go, Java, C#, Kotlin,
+  Swift, PHP, C/C++, OCaml — each grammar is in its language's extra in pyproject.toml
 - 24 native linters; the 11 newer ones (phpstan, rubocop, swiftlint, detekt,
   dart-analyze, scalafix, credo, zig-fmt, luacheck, hlint, ocamlformat) have **no CLI
   flag** — they auto-dispatch per detected language
@@ -120,7 +120,7 @@ C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindin
 - **Missing tree-sitter grammar → explicit SKIP note; broken pack → raise** —
   never silently degrade; follow this pattern when adding AST languages
 - **xdist**: `pytest-xdist` is auto-detected and used for parallel test execution
-  (`pytest -n auto`). Falls back to sequential if absent. Added to `audit-test[all]`
+  (`pytest -n auto`). Falls back to sequential if absent. Part of `audit-test[python]`
   optional deps.
 - **Use the right edit tool** — `write_file` rewrites the entire file (use when
   starting fresh or doing major rewrites). `patch` does find-and-replace (use for

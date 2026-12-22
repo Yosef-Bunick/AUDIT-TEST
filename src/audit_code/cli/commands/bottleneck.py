@@ -4,9 +4,10 @@ import json
 import sys
 from pathlib import Path
 
-from audit_code.cli.args import _emit, _split_path_json
+from audit_code.cli.args import _emit, _split_path_json, command_index
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
 from audit_code.core.project import find_target_root
+from audit_code.engines.extras import warn_missing
 
 
 def _bottleneck_static(target: Path) -> dict:
@@ -212,17 +213,19 @@ def _bottleneck_profile(target: Path, spec: str) -> tuple[dict | None, str]:
 
 def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
     """`bottle [tests|script.py] [--path DIR] [--json FILE]` — find bottlenecks."""
-    idx = next(i for i, a in enumerate(sys.argv) if a in ("bottle", "bottleneck", "B"))
+    idx = command_index("bottle", "bottleneck", "B")
     args = sys.argv[idx + 1 :]
     if args and args[0] in ("help", "-H", "--help"):
         print(
             "bottle — find performance bottlenecks (static + runtime)\n\n"
             "  bottle                 static scan: BOTTLE1 await-in-loop (MEDIUM),\n"
             "                         BOTTLE2 sync blocking I/O in async def (HIGH)\n"
-            "                         (OCaml: Lwt_list.*_s / blocking calls in Lwt/Eio)\n"
+            "                         (OCaml: Lwt_list.*_s / blocking calls in Lwt/Eio;\n"
+            "                          Rust: .await in for / blocking calls in async)\n"
             "  bottleneck | B         same command, other spellings\n"
             "  bottle tests           + scalene runtime profile of the pytest suite\n"
-            "                           (dune projects: slowest commands `dune test` ran)\n"
+            "                           (dune projects: slowest commands `dune test` ran;\n"
+            "                            cargo projects: slowest test binaries)\n"
             "  bottle app.py          + scalene runtime profile of a script\n"
             "  bottle quality         + per-gate timing of `audit-test --quality`\n"
             "  bottle --path <dir>    audit another project\n"
@@ -235,6 +238,7 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
 
     root, json_file, leftover = _split_path_json(args)
     target = find_target_root(root)
+    warn_missing(target)
     static = _bottleneck_static(target)
     b1 = static.get("BOTTLE1", [])
     b2 = static.get("BOTTLE2", [])
@@ -324,6 +328,9 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
         "profile": profile,
         "profile_note": prof_note,
         "quality_gate_timing": gate_timing,
+        "test_timing": ml_timing,
+        "test_timing_note": ml_note,
+        # the names these had when only OCaml was timed
         "ocaml_test_timing": ml_timing,
         "ocaml_test_note": ml_note,
         "summary": {"high": len(b2), "medium": len(b1)},

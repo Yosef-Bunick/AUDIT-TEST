@@ -44,6 +44,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from importlib.util import find_spec
 from pathlib import Path
 
 from audit_code.adapters._language import GateContext
@@ -59,7 +60,8 @@ from audit_code.core.audit_shared import (
     EXCLUDE_DIRS,
     force_utf8_streams,
 )
-from audit_code.core.paths import project_root, repo_script
+from audit_code.core.paths import project_root, repo_script, script_path
+from audit_code.engines.extras import install_command, missing_packages
 
 ROOT = project_root()
 # Allow --path override for audit-code wrapper
@@ -70,11 +72,7 @@ for _i, _a in enumerate(sys.argv):
 TESTS_DIR = "tests"
 PYTEST_BASE = ["-q", "--tb=no", "-p", "no:logfire"]
 # Paths inside the judged checkout: each side of G1 runs its own copy.
-STATIC_AUDITS = [
-    str(repo_script("audit_wiring")),
-    str(repo_script("audit_phd")),
-    str(repo_script("audit_runtime")),
-]
+STATIC_AUDITS = ("audit_wiring", "audit_phd", "audit_runtime")
 
 HIGH_RE = re.compile(r"HIGH-confidence findings:\s*(\d+)|SUMMARY\s+HIGH:\s*(\d+)")
 
@@ -172,17 +170,24 @@ def _drop_shadow(shadow: Path):  # audit: ok (gate worktree cleanup)
 def _static_high(cwd: Path, min_severity: str | None = None) -> dict:
     """{audit: (high_count, completed)}. FAIL-CLOSED: an audit that crashed or
     never printed a summary is (0, False) — the gate must treat that as a
-    failure, never as zero findings."""
+    failure, never as zero findings.
+
+    This repository is judged by the checkout's own scripts, so a change to a
+    rule is judged with that change; any other project has none and gets the
+    installed ones."""
     counts = {}
-    for script in STATIC_AUDITS:
-        cmd = [sys.executable, str(cwd / script)]
+    for name in STATIC_AUDITS:
+        script = cwd / repo_script(name)
+        if not script.is_file():
+            script = script_path(name)
+        cmd = [sys.executable, str(script), "--path", str(cwd)]
         if min_severity:
             cmd.append(f"--min-severity={min_severity}")
         rc, out = _run(cmd, cwd, timeout=300)
         matches = list(HIGH_RE.finditer(out))
         total = sum(int(m.group(1) or m.group(2) or 0) for m in matches)
         completed = rc in (0, 1) and bool(matches)
-        counts[Path(script).stem] = (total, completed)
+        counts[name] = (total, completed)
     return counts
 
 
@@ -367,6 +372,13 @@ def g4_mutation(shadow: Path, changed: dict, defs: list, kill_pct: int):
 def _run_g2_g3(shadow, changed, verdicts):  # audit: ok (gate orchestrator)
     """G2 suite + G3 execution proof under branch coverage."""
     defs = _changed_defs(shadow, changed)
+    if find_spec("coverage") is None:
+        verdicts["G2 suite-green"] = (
+            False,
+            f"cannot run (fail-closed): coverage not installed — "
+            f"{install_command(['python'])}",
+        )
+        return defs
     # G2 + G3: suite under coverage
     print("G2+G3: full suite under BRANCH coverage in shadow worktree ...")
     env = dict(os.environ, COVERAGE_FILE=str(shadow / ".gate_cov"))
@@ -561,7 +573,7 @@ def main():  # audit: ok (CLI entry point)
     py_changed = [p for p in changed if p.endswith(".py")]
     # Other languages judge their own files through their registry gate steps.
     lang_changed = [
-        (lang, [p for p in changed if lang.gate.is_source(p)])
+        (lang, [p for p in changed if lang.gate.is_source(ROOT, p)])
         for lang in LANGUAGES
         if lang.gate is not None
     ]
@@ -620,6 +632,11 @@ def main():  # audit: ok (CLI entry point)
     unproven_labels: list[str] = []
     try:
         for lang, _files in lang_changed:
+            if missing_packages(lang.name):
+                # G0 already failed on this; the other rungs need the grammar.
+                unproven.append(f"every {lang.gate.label} gate after G0")
+                unproven_labels.append(lang.gate.label)
+                continue
             lang_verdicts, lang_unproven = lang.gate.run(
                 shadow, changed, args, severity, ctx
             )

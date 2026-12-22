@@ -82,7 +82,15 @@ installed. **opam-deps** checks that every library used in a dune `(libraries �
 or `(pps …)` field (mapped to its package: `lwt.unix` → `lwt`) is declared in a
 `*.opam` `depends`/`depopts` — MEDIUM in stanzas that ship (`public_name`,
 `package`, tests), INFO in dev-only ones; project-local and compiler libraries
-are exempt. The opt-in MegaLinter module is never switched on by `--skip`.
+are exempt.
+
+Rust and C/C++ have the same kind of steps. **cargo-osv** checks every crates.io
+package pinned in `Cargo.lock` against OSV (RustSec): a vulnerability is HIGH, an
+unsound API MEDIUM, an unmaintained crate INFO; SKIP on the same terms as
+opam-osv. **rust-coverage** runs the suite under `cargo llvm-cov` and
+**cpp-coverage** under a CMake build with gcov, and both flag (MEDIUM) functions
+that never run. cpp-coverage compiles the whole project, so it runs only when
+selected by name; both SKIP without their tools. The opt-in MegaLinter module is never switched on by `--skip`.
 
 24 native linters across 18 languages. The first 13 rows have dedicated CLI
 flags (`--eslint`, `--clippy`, …); the newer eleven (phpstan → ocamlformat) have **no

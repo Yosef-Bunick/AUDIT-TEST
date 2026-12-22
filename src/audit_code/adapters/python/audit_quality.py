@@ -165,7 +165,7 @@ def q_black(root: Path, counts: dict):
     tool = _tool("black")
     _section("Q1", "MEDIUM", "black formatting drift")
     if not tool:
-        print("  SKIP: black not installed (pip install black)\n")
+        print("  SKIP: black not installed — pip install 'audit-test[python]'\n")
         return
     excl = "|".join(re.escape(d) for d in sorted(EXCLUDE_DIRS))
     rc, out = _run(tool.split() + ["--check", ".", "--extend-exclude", excl], root)
@@ -190,7 +190,7 @@ def q_ruff(root: Path, counts: dict):
     tool = _tool("ruff")
     _section("Q2", "MEDIUM/HIGH", "ruff lint (I=import-order, S=security->HIGH)")
     if not tool:
-        print("  SKIP: ruff not installed (pip install ruff)\n")
+        print("  SKIP: ruff not installed — pip install 'audit-test[python]'\n")
         return
     # S101 (assert) excluded: asserts are the POINT of tests, and prod-side
     # assert discipline is audit_phd territory. Keeps S* signal meaningful.
@@ -238,7 +238,7 @@ def q_mypy(root: Path, counts: dict, strict: bool):
     tool = _tool("mypy")
     _section("Q3", "MEDIUM", f"mypy type errors ({'strict' if strict else 'default'})")
     if not tool:
-        print("  SKIP: mypy not installed (pip install mypy)\n")
+        print("  SKIP: mypy not installed — pip install 'audit-test[python]'\n")
         return
     args = tool.split() + [
         ".",
@@ -395,7 +395,7 @@ def q_def_coverage(
 ):  # audit: ok (Q5 orchestrator — tested via runner integration)
     _section("Q5", "MEDIUM", "defs whose body NEVER EXECUTES under the suite")
     if importlib.util.find_spec("coverage") is None:
-        print("  SKIP: coverage not installed (pip install coverage)\n")
+        print("  SKIP: coverage not installed — pip install 'audit-test[python]'\n")
         return
     tmp = Path(tempfile.mkdtemp(prefix="audit_q5_"))
     data_file = tmp / ".coverage"

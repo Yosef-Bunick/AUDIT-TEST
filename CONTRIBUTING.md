@@ -12,7 +12,7 @@
 ```powershell
 git clone https://github.com/Yosef-Bunick/AUDIT-TEST.git
 cd AUDIT-TEST
-pip install -e .
+pip install -e ".[all]"
 ```
 
 Self-audit (runs tests + all checks):

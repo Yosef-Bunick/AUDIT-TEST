@@ -4,6 +4,9 @@ import re
 from pathlib import Path
 
 from audit_code.adapters._language import ImportSteps
+from audit_code.adapters.rust.crates import CrateIndex, enclosing, inline_modules
+from audit_code.adapters.rust.source import mask_code, mask_comments
+from audit_code.adapters.rust.uses import find_uses
 
 # (pattern, edge_type, target_language_hint): subprocess / FFI calls
 # written in this language; the graph engine tries them on every file.
@@ -12,70 +15,50 @@ _CROSS_PATTERNS: tuple[tuple[str, str, str], ...] = (
     ("#\\[no_mangle\\]", "ffi", "c"),
 )
 
-
-def _parse_rust_imports(filepath: Path) -> set[str]:
-    """Extract local crate/module imports from a .rs file."""
-    try:
-        text = filepath.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return set()
-    imports: set[str] = set()
-    # use crate::X::Y  |  use super::X  |  use self::X
-    for m in re.finditer(r"\buse\s+(crate|super|self)::(\S+)", text):
-        imports.add(f"{m.group(1)}::{m.group(2).rstrip(';')}")
-    # mod foo;  (inline module declaration — resolves to foo.rs or foo/mod.rs)
-    for m in re.finditer(r"\bmod\s+(\w+)\s*;", text):
-        imports.add(f"mod:{m.group(1)}")
-    return imports
-
-
-def _resolve_rust_local(base_dir: Path, spec: str) -> str | None:
-    """Resolve a Rust import to a file path."""
-    if spec.startswith("mod:"):
-        name = spec[4:]
-        for candidate in [base_dir / f"{name}.rs", base_dir / name / "mod.rs"]:
-            if candidate.is_file():
-                return str(candidate)
-        return None
-    # crate::engine::core → src/engine/core.rs or src/engine/core/mod.rs
-    if spec.startswith("crate::"):
-        parts = spec[7:].split("::")
-        # Walk up to find project root (where Cargo.toml lives)
-        d = base_dir
-        while d != d.parent and not (d / "Cargo.toml").exists():
-            d = d.parent
-        root = d if (d / "Cargo.toml").exists() else base_dir
-        # Try src/ prefix first (most common), then root
-        for prefix in ["src", ""]:
-            r = root / prefix
-            if not r.exists():
-                continue
-            path = r.joinpath(*parts)
-            for candidate in [path.with_suffix(".rs"), path / "mod.rs"]:
-                if candidate.is_file():
-                    return str(candidate)
-        return None
-    # super::X → ../x.rs
-    if spec.startswith("super::"):
-        parts = spec[7:].split("::")
-        d = base_dir
-        for _ in range(parts.count("super") + 1 if "super" in spec else 1):
-            d = d.parent
-        path = d.joinpath(*[p for p in parts if p != "super"])
-        for candidate in [path.with_suffix(".rs"), path / "mod.rs"]:
-            if candidate.is_file():
-                return str(candidate)
-    return None
+_MOD_DECL = re.compile(
+    r'(?:#\[\s*path\s*=\s*"(?P<path>[^"]+)"\s*\]\s*)?'
+    r"(?:pub(?:\([^)]*\))?\s+)?\bmod\s+(?:r#)?(?P<name>\w+)\s*;"
+)
+# A path written out where it is used, with no `use` line.
+_INLINE_PATH = re.compile(r"\b(?:crate|super|self)(?:::\w+)+")
 
 
 def _resolve(path: Path, root: Path, skip: set[str], state: dict) -> list[str]:
     """Absolute paths of the project files *path* imports."""
-    base = path.resolve().parent
-    return [
-        f
-        for spec in _parse_rust_imports(path)
-        if (f := _resolve_rust_local(base, spec))
+    path = path.resolve()
+    if "index" not in state:
+        state["index"] = CrateIndex(root, skip)
+    index: CrateIndex = state["index"]
+    info = index.files.get(path)
+    if info is None:
+        return []
+    try:
+        raw = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    text, code = mask_comments(raw), mask_code(raw)
+    mods = inline_modules(code)
+    found: list[Path] = []
+    for m in _MOD_DECL.finditer(text):
+        if m["path"]:
+            target = (path.parent / m["path"]).resolve()
+            if target.is_file():
+                found.append(target)
+            continue
+        child = index.module(
+            info, info.mod_path + enclosing(mods, m.start()) + (m["name"],)
+        )
+        if child is not None:
+            found.append(child.path)
+    paths = [(pos, segs) for pos, (segs, _name) in find_uses(code)]
+    paths += [
+        (m.start(), tuple(m.group().split("::"))) for m in _INLINE_PATH.finditer(code)
     ]
+    for pos, segs in paths:
+        hit = index.locate(info, enclosing(mods, pos), segs)
+        if hit is not None:
+            found.append(hit[0].path)
+    return [str(p) for p in dict.fromkeys(found) if p != path]
 
 
 IMPORTS = ImportSteps(
