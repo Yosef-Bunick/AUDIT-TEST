@@ -1,18 +1,29 @@
 """cpp rules for the portable polyglot engine (wiring / phd / runtime)."""
 
 import re
+from pathlib import Path
 
+from audit_code.adapters.cpp.source import EXTENSIONS, mask_comments, mask_rules
 from audit_code.core.models import Severity
 from audit_code.engines.polyglot.shared_rules import UNBOUNDED
 from audit_code.engines.polyglot.types import LangSpec
 from audit_code.engines.polyglot.types import rule as _rule
 
+
+def _local_defs(path: Path, text: str) -> list[tuple[str, int]]:
+    from audit_code.adapters.cpp.phd import local_defs
+
+    return local_defs(path, text)
+
+
 SPEC = LangSpec(
     language="cpp",
-    extensions=(".c", ".h", ".cc", ".cpp", ".cxx", ".hpp", ".hh"),
-    # C/C++ linkage + headers make dead-symbol detection unreliable; skip wiring
-    # but still apply the portable pattern rules.
-    supports_wiring=False,
+    extensions=EXTENSIONS,
+    # Headers and external linkage hide most callers, so wiring only judges
+    # functions with internal linkage (static / anonymous namespace).
+    local_defs=_local_defs,
+    mask=mask_comments,
+    mask_rules=mask_rules,
     phd_rules=(
         _rule(
             "poly-empty-catch",
@@ -24,13 +35,15 @@ SPEC = LangSpec(
             "poly-catch-all",
             Severity.MEDIUM,
             "catch(...) swallows every exception type",
-            r"catch\s*\(\s*\.\.\.\s*\)",
+            # Rethrowing, storing, or aborting is not swallowing.
+            r"catch\s*\(\s*\.\.\.\s*\)"
+            r"(?!\s*\{[^{}]*\b(?:throw|current_exception|abort|terminate)\b)",
         ),
         _rule(
             "poly-unsafe-c",
             Severity.HIGH,
             "unsafe C function (gets/strcpy/sprintf) — buffer overflow risk",
-            r"\b(gets|strcpy|strcat|sprintf|system)\s*\(",
+            r"(?<![.>\w])(gets|strcpy|strcat|sprintf|system)\s*\(",
         ),
         _rule(
             "poly-cpp-raw-new",

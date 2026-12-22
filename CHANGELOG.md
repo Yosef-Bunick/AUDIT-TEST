@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `gate` for Rust and C/C++: syntax, new findings, test suite (`cargo test` /
+  CMake + `ctest`), execution of the changed lines (`cargo llvm-cov` / gcov)
+  and built-in mutation testing.
+- `callgraph`, `--from-traceback` (Rust panics; AddressSanitizer, gdb and
+  Valgrind stacks), `profile` and `compare` for Rust and C/C++; `bottle` for
+  Rust.
+- `cargo-osv` (advisory scan of `Cargo.lock`), `rust-coverage` and
+  `cpp-coverage` audit steps.
+- Dead-code check for C/C++ functions with internal linkage.
+- Rules for SQL built from strings, inconsistent lock order, duplicate
+  function bodies and tests that assert nothing (Rust, C/C++); `.await` in a
+  loop (Rust).
+
+### Changed
+- `bottle --json` has language-neutral `test_timing` / `test_timing_note`
+  keys; the `ocaml_*` names stay as aliases.
+- `poly-rust-async-blocking` is now `rs-ast-blocking-in-async`.
+- `rs-ast-module-side-effect` is gone: Rust has no import-time code, so it
+  could only misfire.
+- The OCaml gate, coverage and OSV scan share their logic with the new ones
+  (`engines/lang_gate.py`, `engines/line_coverage.py`, `core/osv.py`).
+
+### Fixed
+- Rust and C/C++ rules matched text inside comments and strings.
+- Rust: test functions were called dead and generic ones never checked;
+  `None => {}` counted as a swallowed error while `Err(_) => ()` did not;
+  `use crate::…` / `super::…` did not resolve in `graph`; `src/bin/` and
+  `src/target/` were skipped as build output.
+- C++: `catch (...) { throw; }` was flagged; headers under `include/` did not
+  resolve in `graph`; `.hxx` files were never scanned.
+
 ## 1.2.4 (current)
 
 ### Added

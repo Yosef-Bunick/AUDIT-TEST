@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from audit_code.adapters._language import DefGraphSteps
+from audit_code.adapters.cpp.source import EXTENSIONS
 from audit_code.engines.defgraph import ts_def_graph
 
 _DEFS = frozenset({"function_definition"})
@@ -26,6 +27,4 @@ def _build(path: Path, text: str) -> dict[str, set[str]] | None:
     return ts_def_graph(text, _parser(path.suffix), _DEFS, _CALLS)
 
 
-DEF_GRAPH = DefGraphSteps(
-    extensions=(".c", ".h", ".cpp", ".hpp", ".cc", ".hh", ".cxx", ".hxx"), build=_build
-)
+DEF_GRAPH = DefGraphSteps(extensions=EXTENSIONS, build=_build)

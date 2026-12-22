@@ -561,7 +561,7 @@ def main():  # audit: ok (CLI entry point)
     py_changed = [p for p in changed if p.endswith(".py")]
     # Other languages judge their own files through their registry gate steps.
     lang_changed = [
-        (lang, [p for p in changed if lang.gate.is_source(p)])
+        (lang, [p for p in changed if lang.gate.is_source(ROOT, p)])
         for lang in LANGUAGES
         if lang.gate is not None
     ]

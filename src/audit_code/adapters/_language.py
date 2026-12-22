@@ -40,14 +40,14 @@ class GateContext:
 class GateSteps:
     """A language's rungs of the gate ladder; the engine keeps the verdict.
 
-    ``is_source(rel)`` picks the changed files this language judges.
+    ``is_source(root, rel)`` picks the changed files this language judges.
     ``syntax(changed, ctx)`` is G0. ``run(shadow, changed, args, severity, ctx)``
     runs the remaining gates and returns ``(verdicts, unproven)``, where
     ``unproven`` names what could not be checked — never counted as a pass.
     """
 
     label: str
-    is_source: Callable[[str], bool]
+    is_source: Callable[[Path, str], bool]
     syntax: Callable[[list[str], GateContext], Verdict]
     run: Callable[
         [Path, dict, Any, str | None, GateContext], tuple[dict[str, Verdict], list]

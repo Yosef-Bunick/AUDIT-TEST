@@ -70,7 +70,7 @@ C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindin
 ## Project Knowledge
 
 ### audit-code
-- Test: `python -m pytest -q -p no:logfire` (~725 tests; the broken logfire
+- Test: `python -m pytest -q -p no:logfire` (~1050 tests; the broken logfire
   plugin blocks collection without that flag)
 - Self-audit (finish every change with it):
   `python -m black … && python -m ruff check … && python -m pytest -q -p no:logfire && python -m audit_code --phd --wiring --quality --path src/audit_code`
@@ -84,7 +84,7 @@ C#, C/C++, OCaml) and reports cross-language edges (subprocess calls, FFI bindin
 - Python phd: 60+ `ast` rules (incl. SEC8 MongoDB, AUTH1 FastAPI, LANG1 temp,
   BOTTLE1 await-in-loop, BOTTLE2 sync-in-async); polyglot: 80+ phd + 32 runtime
   regex rules (incl. K8s/YAML, Mongo injection, T-SQL exec)
-- Deep tree-sitter AST pass (76 rules) for JS/TS, Rust, Go, Java, C#, Kotlin,
+- Deep tree-sitter AST pass (101 rules) for JS/TS, Rust, Go, Java, C#, Kotlin,
   Swift, PHP, C/C++, OCaml — grammars are core deps in pyproject.toml
 - 24 native linters; the 11 newer ones (phpstan, rubocop, swiftlint, detekt,
   dart-analyze, scalafix, credo, zig-fmt, luacheck, hlint, ocamlformat) have **no CLI

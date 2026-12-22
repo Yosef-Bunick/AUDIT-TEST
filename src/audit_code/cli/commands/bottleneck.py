@@ -219,10 +219,12 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
             "bottle — find performance bottlenecks (static + runtime)\n\n"
             "  bottle                 static scan: BOTTLE1 await-in-loop (MEDIUM),\n"
             "                         BOTTLE2 sync blocking I/O in async def (HIGH)\n"
-            "                         (OCaml: Lwt_list.*_s / blocking calls in Lwt/Eio)\n"
+            "                         (OCaml: Lwt_list.*_s / blocking calls in Lwt/Eio;\n"
+            "                          Rust: .await in for / blocking calls in async)\n"
             "  bottleneck | B         same command, other spellings\n"
             "  bottle tests           + scalene runtime profile of the pytest suite\n"
-            "                           (dune projects: slowest commands `dune test` ran)\n"
+            "                           (dune projects: slowest commands `dune test` ran;\n"
+            "                            cargo projects: slowest test binaries)\n"
             "  bottle app.py          + scalene runtime profile of a script\n"
             "  bottle quality         + per-gate timing of `audit-test --quality`\n"
             "  bottle --path <dir>    audit another project\n"
@@ -324,6 +326,9 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
         "profile": profile,
         "profile_note": prof_note,
         "quality_gate_timing": gate_timing,
+        "test_timing": ml_timing,
+        "test_timing_note": ml_note,
+        # the names these had when only OCaml was timed
         "ocaml_test_timing": ml_timing,
         "ocaml_test_note": ml_note,
         "summary": {"high": len(b2), "medium": len(b1)},

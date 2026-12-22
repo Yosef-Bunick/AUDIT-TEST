@@ -6,8 +6,10 @@ line here is the only way a language drops out. Order is detection order.
 """
 
 from audit_code.adapters._language import Language
+from audit_code.adapters.cpp import hooks as cpp_hooks
 from audit_code.adapters.cpp.adapter import CppAdapter
 from audit_code.adapters.cpp.defgraph import DEF_GRAPH as CPP_DEF_GRAPH
+from audit_code.adapters.cpp.gate import GATE as CPP_GATE
 from audit_code.adapters.cpp.imports import IMPORTS as CPP_IMPORTS
 from audit_code.adapters.cpp.spec import SPEC as CPP_SPEC
 from audit_code.adapters.cpp.spec import load_ast_check as cpp_ast
@@ -79,8 +81,10 @@ from audit_code.adapters.python.tools import TOOLS as PYTHON_TOOLS
 from audit_code.adapters.ruby.adapter import RubyAdapter
 from audit_code.adapters.ruby.spec import SPEC as RUBY_SPEC
 from audit_code.adapters.ruby.tools import TOOLS as RUBY_TOOLS
+from audit_code.adapters.rust import hooks as rust_hooks
 from audit_code.adapters.rust.adapter import RustAdapter
 from audit_code.adapters.rust.defgraph import DEF_GRAPH as RUST_DEF_GRAPH
+from audit_code.adapters.rust.gate import GATE as RUST_GATE
 from audit_code.adapters.rust.imports import IMPORTS as RUST_IMPORTS
 from audit_code.adapters.rust.spec import SPEC as RUST_SPEC
 from audit_code.adapters.rust.spec import load_ast_check as rust_ast
@@ -145,6 +149,11 @@ LANGUAGES: tuple[Language, ...] = (
         imports=RUST_IMPORTS,
         def_graph=RUST_DEF_GRAPH,
         tools=RUST_TOOLS,
+        gate=RUST_GATE,
+        bottleneck=rust_hooks.BOTTLENECK,
+        load_callgraph=rust_hooks.load_callgraph,
+        parse_backtrace=rust_hooks.parse_backtrace,
+        profile=rust_hooks.profile,
     ),
     Language(
         "csharp",
@@ -164,6 +173,10 @@ LANGUAGES: tuple[Language, ...] = (
         imports=CPP_IMPORTS,
         def_graph=CPP_DEF_GRAPH,
         tools=CPP_TOOLS,
+        gate=CPP_GATE,
+        load_callgraph=cpp_hooks.load_callgraph,
+        parse_backtrace=cpp_hooks.parse_backtrace,
+        profile=cpp_hooks.profile,
     ),
     Language("html", HtmlAdapter, tools=HTML_TOOLS),
     Language("sql", SqlAdapter, spec=SQL_SPEC),

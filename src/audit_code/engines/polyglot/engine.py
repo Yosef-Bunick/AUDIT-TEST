@@ -24,7 +24,7 @@ from pathlib import Path
 
 from audit_code.adapters._registry import LANGUAGES
 from audit_code.core.audit_shared import SKIP_PARTS, configured_encoding
-from audit_code.core.config import ADAPTER_EXCLUDE_DIRS
+from audit_code.core.config import is_build_dir
 from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 from audit_code.engines.polyglot.shared_rules import SHARED_PHD, SHARED_RUNTIME
 from audit_code.engines.polyglot.types import LangSpec, Rule
@@ -129,10 +129,13 @@ def _project_excludes(root: Path) -> set[str]:
 def detect(root: Path) -> dict[str, list[Path]]:
     """One tree walk → ``{language: [files]}`` for every spec with files present."""
     root = Path(root)
-    skip = ADAPTER_EXCLUDE_DIRS | SKIP_PARTS | _project_excludes(root)
+    skip = SKIP_PARTS | _project_excludes(root)
     found: dict[str, list[Path]] = {}
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in skip]
+        here = Path(dirpath)
+        dirnames[:] = [
+            d for d in dirnames if d not in skip and not is_build_dir(here, d)
+        ]
         for fn in filenames:
             lang = _EXT_LANG.get(os.path.splitext(fn)[1])
             if lang:
@@ -198,9 +201,29 @@ def _is_inline_function_expr(text: str, start: int) -> bool:
     return i >= 0 and text[i] == "("
 
 
+def _definitions(path: Path, text: str, spec: LangSpec) -> list[tuple[str, int]]:
+    """``(name, line)`` of the definitions in *text* that are not public."""
+    if spec.local_defs is not None:
+        try:
+            return spec.local_defs(path, text)
+        except ModuleNotFoundError as exc:
+            _ast_skip_or_raise(exc, spec.language)
+    found: list[tuple[str, int]] = []
+    for dp in spec.defs:
+        for m in dp.regex.finditer(text):
+            # Public/exported modifiers (export, pub) sit before the matched
+            # definition, so test the whole source line, not just the match.
+            if dp.public and dp.public.search(_line_at(text, m.start())):
+                continue
+            if _is_inline_function_expr(text, m.start()):
+                continue
+            found.append((m.group("name"), _line_of(text, m.start())))
+    return found
+
+
 def wiring_scan(root: Path, sources: dict[Path, str], spec: LangSpec) -> list[Finding]:
     """Flag definitions whose name is never referenced anywhere in the corpus."""
-    if not spec.supports_wiring or not spec.defs:
+    if not spec.supports_wiring or not (spec.defs or spec.local_defs):
         return []
     # One tokenisation of the whole corpus → reference counts per identifier.
     refs: Counter = Counter()
@@ -211,20 +234,9 @@ def wiring_scan(root: Path, sources: dict[Path, str], spec: LangSpec) -> list[Fi
     for path, text in sources.items():
         if spec.exports_all is not None and spec.exports_all(path, sources, root):
             continue
-        for dp in spec.defs:
-            for m in dp.regex.finditer(text):
-                name = m.group("name")
-                if len(name) < 3 or name in _COMMON_ENTRY:
-                    continue
-                # Public/exported modifiers (export, pub) sit before the matched
-                # definition, so test the whole source line, not just the match.
-                if dp.public and dp.public.search(_line_at(text, m.start())):
-                    continue
-                if _is_inline_function_expr(text, m.start()):
-                    continue
-                definitions.setdefault(name, []).append(
-                    (path, _line_of(text, m.start()))
-                )
+        for name, line in _definitions(path, text, spec):
+            if len(name) >= 3 and name not in _COMMON_ENTRY:
+                definitions.setdefault(name, []).append((path, line))
 
     findings: list[Finding] = []
     for name, sites in definitions.items():
@@ -288,10 +300,18 @@ def run(kind: str, root: Path, language: str, files: list[Path]) -> AuditResult:
     # Language rules and wiring see comment-masked text; shared rules (debt
     # markers live in comments) see the raw source.
     masked = {f: spec.mask(t) for f, t in sources.items()} if spec.mask else sources
+    if spec.mask_rules is not None and kind != "wiring":
+        masked = {f: spec.mask_rules(_rel(f, root), t) for f, t in sources.items()}
 
     notes: tuple[str, ...] = ()
     if kind == "wiring":
         findings = wiring_scan(root, masked, spec)
+        if spec.local_defs is not None and language in _AST_SKIPS:
+            notes = (
+                f"  SKIP: {language} definitions not parsed "
+                f"({_AST_SKIPS[language]}); "
+                + ("regex fallback ran" if spec.defs else "nothing was checked"),
+            )
     elif kind == "phd":
         findings = _apply_rules(root, masked, spec.phd_rules, language)
         findings += _apply_rules(root, sources, SHARED_PHD, language)

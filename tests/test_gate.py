@@ -9,6 +9,7 @@ module and the fixture's tests must kill them. The git-worktree orchestration
 import ast
 
 from audit_code.engines import audit_gate as gate
+from audit_code.engines import lang_gate
 from audit_code.adapters._language import GateContext
 from audit_code.adapters.ocaml import gate as ocaml_gate
 
@@ -142,8 +143,8 @@ def test_ocaml_static_counts_respect_severity(tmp_path):
     (tmp_path / "a.ml").write_text(
         "let f x = Obj.magic x\nlet g l = List.hd l\n", encoding="utf-8"
     )
-    high = ocaml_gate._ocaml_static(tmp_path, "HIGH")
-    medium = ocaml_gate._ocaml_static(tmp_path, "MEDIUM")
+    high = lang_gate.static_counts(tmp_path, "ocaml", "HIGH")
+    medium = lang_gate.static_counts(tmp_path, "ocaml", "MEDIUM")
     assert high["ocaml-phd"] == 1  # Obj.magic only
     assert medium["ocaml-phd"] >= 2  # + List.hd
 
@@ -168,11 +169,11 @@ def test_dune_test_is_fail_closed(tmp_path, monkeypatch):
 
 
 def test_ocaml_gates_flag_new_high(tmp_path, monkeypatch):
-    shadow, head = tmp_path / "shadow", tmp_path / "head_ml"
+    shadow, head = tmp_path / "shadow", tmp_path / "head_ocaml"
     for d, body in ((shadow, "let f x = Obj.magic x\n"), (head, "let f x = x\n")):
         d.mkdir()
         (d / "a.ml").write_text(body, encoding="utf-8")
-    monkeypatch.setattr(ocaml_gate.subprocess, "run", lambda *a, **k: None)
+    monkeypatch.setattr(lang_gate.subprocess, "run", lambda *a, **k: None)
     monkeypatch.setattr(
         ocaml_gate, "_dune_test", lambda s, c: (True, "dune test passed")
     )
@@ -205,12 +206,14 @@ def test_ocaml_g3_flags_changed_code_never_run(tmp_path):
     assert ok is False and "absent from coverage" in detail
 
 
-def test_ocaml_gate_ignores_dune_build_output():
+def test_ocaml_gate_ignores_dune_build_output(tmp_path):
     """Found by a live dune run: an un-ignored _build/ showed up as changed,
     so G0 parsed dune's binary .pp.ml copies and G3 chased build copies."""
-    assert ocaml_gate._is_ml_source("lib/calc.ml")
-    assert ocaml_gate._is_ml_source("lib/calc.mli")
-    assert not ocaml_gate._is_ml_source("_build/default/lib/calc.pp.ml")
-    assert not ocaml_gate._is_ml_source("_build/install/default/lib/calc/calc.ml")
-    assert not ocaml_gate._is_ml_source("_opam/lib/foo/foo.ml")
-    assert not ocaml_gate._is_ml_source("lib/calc.py")
+    assert ocaml_gate._is_ml_source(tmp_path, "lib/calc.ml")
+    assert ocaml_gate._is_ml_source(tmp_path, "lib/calc.mli")
+    assert not ocaml_gate._is_ml_source(tmp_path, "_build/default/lib/calc.pp.ml")
+    assert not ocaml_gate._is_ml_source(
+        tmp_path, "_build/install/default/lib/calc/calc.ml"
+    )
+    assert not ocaml_gate._is_ml_source(tmp_path, "_opam/lib/foo/foo.ml")
+    assert not ocaml_gate._is_ml_source(tmp_path, "lib/calc.py")

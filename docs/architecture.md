@@ -49,7 +49,7 @@ src/audit_code/
       defgraph.py          def graph: def and call node types
       tools/               linters that only check this language
       ...                  anything else only this language needs
-                           (ocaml: gate.py, bottleneck.py, hooks.py,
+                           (ocaml, rust, cpp: gate.py, hooks.py,
                             coverage.py, profile.py, callgraph.py, ...)
   integrations/          tools that cover many languages: semgrep, megalinter
   reporting/             JSON, SARIF and JUnit output

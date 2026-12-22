@@ -927,6 +927,13 @@ class CallGraph:
             if r is not None and r[0] in ("fn", "cls"):
                 self._edge(r[1], nid, "decorates", dec.lineno, r[2])
 
+    def unknown_method(self, caller: str, name: str, line: int) -> None:
+        """Count a method call whose receiver has no known type; with
+        ``guess`` on, link it by name alone (L3)."""
+        self.stats["unknown_attr"] += 1
+        if self.guess:
+            self._guess(caller, name, line)
+
     def _guess(self, caller: str, attr: str, line: int) -> None:
         if attr.startswith("__") and attr.endswith("__"):
             return
@@ -969,7 +976,7 @@ class CallGraph:
         """Node ids matching an id, a dotted suffix, or `file.py:LINE`."""
         if query in self.nodes:
             return [query]
-        m = re.match(r"^(.+\.(?:py|ml)):(\d+)$", query)
+        m = re.match(r"^(.+\.\w+):(\d+)$", query)
         if m:
             hit = self.node_at(m.group(1), int(m.group(2)))
             return [hit] if hit else []
