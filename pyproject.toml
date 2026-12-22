@@ -24,29 +24,12 @@ classifiers = [
     "Topic :: Software Development :: Testing",
 ]
 
-# Lightweight, pure-Python linters the Python audit stack leans on. Installed
-# automatically so `pip install audit-test` "just works" on a Python project.
-# (Non-Python toolchains — node, go, cargo, javac, etc. — cannot be pip-installed
+# The portable rules need nothing else. Each language's own tools are an extra
+# named after it, below; `audit-test` says which one a project is missing.
+# (Non-Python toolchains - node, go, cargo, javac, etc. - cannot be pip-installed
 # and are detected at runtime, SKIP-ping cleanly when absent.)
 dependencies = [
-    "ruff>=0.4",
-    "bandit>=1.7",
-    "mypy>=1.8",
-    "black>=26.10.1",  # CVE-2026-114134 fixed in 26.10.1
-    "coverage>=7.0",
     "tomli>=2.0; python_version < '3.11'",
-    "tree-sitter>=0.21",
-    "tree-sitter-javascript>=0.22",
-    "tree-sitter-typescript>=0.22",
-    "tree-sitter-rust>=0.22",
-    "tree-sitter-go>=0.22",
-    "tree-sitter-java>=0.22",
-    "tree-sitter-c-sharp>=0.23",
-    "tree-sitter-kotlin>=1.0",
-    "tree-sitter-swift>=0.7",
-    "tree-sitter-php>=0.23",
-    "tree-sitter-cpp>=0.23",
-    "tree-sitter-ocaml>=0.24",
 ]
 
 [project.urls]
@@ -57,13 +40,36 @@ Changelog = "https://github.com/Yosef-Bunick/AUDIT-TEST/blob/main/CHANGELOG.md"
 Documentation = "https://github.com/Yosef-Bunick/AUDIT-TEST/tree/main/docs"
 
 [project.optional-dependencies]
-# `pip install audit-test[all]` adds the heavier / niche scanners.
-all = [
-    "semgrep>=1.50",   # large binary; deep security patterns
+# One extra per language: `pip install "audit-test[rust]"`, or several at once,
+# "audit-test[python,cpp]". Names match adapters/_registry.py. C and C++ are
+# `cpp`: extra names cannot contain a plus sign.
+python = [
+    "ruff>=0.4",
+    "bandit>=1.7",
+    "mypy>=1.8",
+    "black>=26.10.1",  # CVE-2026-114134 fixed in 26.10.1
+    "coverage>=7.0",
     "pip-audit>=2.7",  # dependency CVE scan (Q4)
     "mutmut>=2.4",     # mutation testing (Q8, opt-in)
-    "sqlfluff>=3.0",   # SQL lint (only if you audit .sql)
     "pytest-xdist>=3", # parallel test execution (suite module)
+]
+javascript = ["tree-sitter>=0.21", "tree-sitter-javascript>=0.22", "tree-sitter-typescript>=0.22"]
+typescript = ["audit-test[javascript]"]
+rust = ["tree-sitter>=0.21", "tree-sitter-rust>=0.22"]
+go = ["tree-sitter>=0.21", "tree-sitter-go>=0.22"]
+java = ["tree-sitter>=0.21", "tree-sitter-java>=0.22"]
+csharp = ["tree-sitter>=0.21", "tree-sitter-c-sharp>=0.23"]
+kotlin = ["tree-sitter>=0.21", "tree-sitter-kotlin>=1.0"]
+swift = ["tree-sitter>=0.21", "tree-sitter-swift>=0.7"]
+php = ["tree-sitter>=0.21", "tree-sitter-php>=0.23"]
+cpp = ["tree-sitter>=0.21", "tree-sitter-cpp>=0.23"]
+ocaml = ["tree-sitter>=0.21", "tree-sitter-ocaml>=0.24"]
+sql = ["sqlfluff>=3.0"]
+# Every language, plus semgrep (large; security patterns across languages).
+all = [
+    "audit-test[python,javascript,rust,go,java,csharp]",
+    "audit-test[kotlin,swift,php,cpp,ocaml,sql]",
+    "semgrep>=1.50",
 ]
 
 [project.scripts]

@@ -14,27 +14,33 @@ linters across 22 languages. All in one shot. Zero config needed.
 
 ## Install
 
+Install what your project needs, by language:
+
 ```powershell
-pip install audit-test
+pip install "audit-test[python]"
+pip install "audit-test[rust]"
+pip install "audit-test[cpp]"           # C and C++
+pip install "audit-test[python,rust]"   # several at once
+pip install "audit-test[all]"           # every language, plus semgrep
 ```
+
+| Extra | What it adds |
+|---|---|
+| `python` | ruff, bandit, mypy, black, coverage, pip-audit, mutmut, pytest-xdist |
+| `javascript` (or `typescript`), `rust`, `go`, `java`, `csharp`, `kotlin`, `swift`, `php`, `cpp`, `ocaml` | that language's tree-sitter grammar, which the deep rules, `callgraph`, `profile` and `gate` use |
+| `sql` | sqlfluff |
+| `all` | all of the above and semgrep |
+
+Plain `pip install audit-test` has no dependencies (one small one on Python 3.10).
+It runs the built-in Python audits and the portable rules for every language. When a
+project needs an extra you don't have, every command says so and prints the line to
+run, and a partial check that found nothing shows as **SKIP**, not as a pass.
 
 That gives you four identical commands: `audit-test`, `audit-code`,
 `audit-tests` and the short `a-`:
 
 ```powershell
 a- v            # same as audit-test v
-```
-
-This pulls the core Python linters automatically (**ruff, bandit, mypy, black,
-coverage**) plus the tree-sitter grammars behind the deep polyglot AST rules
-(JS/TS, Rust, Go, Java, C#, Kotlin, Swift, PHP, C/C++, OCaml) — so the Python audit **and**
-the deep multi-language rules work out of the box, no separate setup.
-
-Want the heavier / niche scanners too (semgrep, pip-audit CVE scan, mutmut
-mutation testing, sqlfluff)?
-
-```powershell
-pip install audit-test[all]
 ```
 
 > Non-Python linters (ESLint, Prettier, clippy, go vet, clang-tidy, …) are
@@ -46,7 +52,7 @@ Or from source:
 ```powershell
 git clone https://github.com/Yosef-Bunick/AUDIT-TEST.git
 cd AUDIT-TEST
-pip install -e .          # or  pip install -e ".[all]"
+pip install -e ".[all]"   # or only your languages: ".[python]"
 ```
 
 ### Windows: `audit-test` not recognized
@@ -575,7 +581,7 @@ Other fast paths: `audit-test min` runs only wiring + phd + quality.
   via ThreadPoolExecutor (6× faster quality module in full mode)
 - **Background suite**: pytest suite starts immediately and overlaps with all
   other audits — results display inline at the end
-- **pytest-xdist**: `audit-test[all]` includes `pytest-xdist`. Suite auto-detects
+- **pytest-xdist**: `audit-test[python]` includes `pytest-xdist`. Suite auto-detects
   it and runs `pytest -n auto`. Falls back to sequential if absent.
 - **Background linters**: lint, black, semgrep, bandit, deps run concurrently
   with wiring/phd/runtime
@@ -701,9 +707,9 @@ toolchain** — pure-Kotlin or pure-Elixir repos are scanned out of the box.
 On top of that, ten languages get a **deep tree-sitter AST pass** — 101
 structural rules that regex can't reach: `useState` state that's never read,
 empty catch blocks found by node type (not brace-guessing), unsafe casts,
-`goto`, `using namespace` in headers, god functions, and more. The grammars
-ship with the package; if one is missing at runtime, that language's AST pass
-reports an explicit `SKIP` note — never a silent downgrade.
+`goto`, `using namespace` in headers, god functions, and more. Each grammar
+comes with its language's extra (`audit-test[rust]`); without it, that
+language's AST pass reports an explicit `SKIP` — never a silent downgrade.
 
 **21 languages** carry rules today:
 

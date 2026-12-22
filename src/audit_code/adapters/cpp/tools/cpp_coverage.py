@@ -11,6 +11,7 @@ from pathlib import Path
 
 from audit_code.adapters.base import run_tool
 from audit_code.core.models import AuditResult, AuditStatus
+from audit_code.engines.extras import missing_note
 from audit_code.engines.line_coverage import coverage_audit
 
 AUDIT_ID = "cpp-coverage"
@@ -33,7 +34,7 @@ def run(target_root, timeout=1800):
         return AuditResult(
             audit_id=AUDIT_ID,
             status=AuditStatus.SKIP,
-            stdout="SKIP: tree_sitter_cpp not installed",
+            stdout=f"SKIP: {missing_note('cpp')}",
         )
     projects = [root] if (root / "CMakeLists.txt").is_file() else []
     with tempfile.TemporaryDirectory(

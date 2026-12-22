@@ -40,6 +40,7 @@ from audit_code.core.config import (
     MIN_FLAG_BODY_LINES,
     TOOL_TIMEOUT,
 )  # noqa: E402
+from audit_code.engines.extras import missing_packages
 from audit_code.core.models import (
     AuditResult,
     AuditStatus,
@@ -272,7 +273,7 @@ def _q1_black(target_root, root, fix, findings, counts, out):
     out.append("Q1 [MEDIUM] black formatting drift")
     out.append("=" * 74)
     if not tool:
-        out.append("  SKIP: black not installed (pip install black)")
+        out.append("  SKIP: black not installed — pip install 'audit-test[python]'")
         out.append("")
         return
     excl = "|".join(re.escape(d) for d in sorted(EXCLUDE_DIRS))
@@ -361,7 +362,7 @@ def _q2_ruff(target_root, root, fix, findings, counts, out):
     out.append("Q2 [MEDIUM/HIGH] ruff lint (I=import-order, S=security->HIGH)")
     out.append("=" * 74)
     if not tool:
-        out.append("  SKIP: ruff not installed (pip install ruff)")
+        out.append("  SKIP: ruff not installed — pip install 'audit-test[python]'")
         out.append("")
         return
     if fix:
@@ -406,7 +407,7 @@ def _q3_mypy(target_root, root, strict_mypy, findings, counts, out):
     )
     out.append("=" * 74)
     if not tool:
-        out.append("  SKIP: mypy not installed (pip install mypy)")
+        out.append("  SKIP: mypy not installed — pip install 'audit-test[python]'")
         out.append("")
         return
     args = tool.split() + [
@@ -805,7 +806,7 @@ def _q5_never_executed(
         out.append("")
         return
     if importlib.util.find_spec("coverage") is None:
-        out.append("  SKIP: coverage not installed (pip install coverage)")
+        out.append("  SKIP: coverage not installed — pip install 'audit-test[python]'")
         out.append("")
         return
     tmp = Path(tempfile.mkdtemp(prefix="audit_q5_"))
@@ -1071,15 +1072,7 @@ def finish(
         f"INFO: {counts['INFO']}   suppressed: 0"
     )
 
-    status = (
-        AuditStatus.FAIL
-        if counts["HIGH"]
-        else (
-            AuditStatus.WARN
-            if (counts["MEDIUM"] or counts["INFO"])
-            else AuditStatus.PASS
-        )
-    )
+    status = _verdict(counts, stdout_lines)
 
     return AuditResult(
         audit_id="quality",
@@ -1091,6 +1084,19 @@ def finish(
         stdout="\n".join(stdout_lines),
         completed=True,
     )
+
+
+def _verdict(counts: dict, lines: list[str]) -> AuditStatus:
+    """The overall status; nothing found by tools that never ran is a SKIP."""
+    if counts["HIGH"]:
+        return AuditStatus.FAIL
+    if counts["MEDIUM"] or counts["INFO"]:
+        return AuditStatus.WARN
+    gone = missing_packages("python")
+    if gone:
+        lines.insert(0, f"SKIP: {', '.join(gone)} missing")
+        return AuditStatus.SKIP
+    return AuditStatus.PASS
 
 
 def run(
@@ -1134,15 +1140,7 @@ def run(
             f"SUMMARY  HIGH: {counts['HIGH']}   MEDIUM: {counts['MEDIUM']}   "
             f"INFO: {counts['INFO']}   suppressed: 0"
         )
-        status = (
-            AuditStatus.FAIL
-            if counts["HIGH"]
-            else (
-                AuditStatus.WARN
-                if (counts["MEDIUM"] or counts["INFO"])
-                else AuditStatus.PASS
-            )
-        )
+        status = _verdict(counts, stdout_lines)
         return AuditResult(
             audit_id="quality",
             status=status,

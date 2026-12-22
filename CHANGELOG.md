@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Install (read before upgrading)
+- Dependencies are now per language: `pip install "audit-test[python]"`,
+  `[rust]`, `[cpp]`, ... or `[all]`. Plain `pip install audit-test` no longer
+  brings the Python linters or any tree-sitter grammar.
+- Every command names the missing extra and the line that installs it. A
+  partial check that found nothing is a SKIP, not a PASS.
+
 ### Added
 - `gate` for Rust and C/C++: syntax, new findings, test suite (`cargo test` /
   CMake + `ctest`), execution of the changed lines (`cargo llvm-cov` / gcov)
@@ -31,6 +38,8 @@
   `None => {}` counted as a swallowed error while `Err(_) => ()` did not;
   `use crate::…` / `super::…` did not resolve in `graph`; `src/bin/` and
   `src/target/` were skipped as build output.
+- `gate` always failed G1 on Python projects other than this repository: it
+  looked for the audit scripts inside the project.
 - C++: `catch (...) { throw; }` was flagged; headers under `include/` did not
   resolve in `graph`; `.hxx` files were never scanned.
 

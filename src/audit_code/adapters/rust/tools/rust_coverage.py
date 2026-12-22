@@ -10,6 +10,7 @@ from pathlib import Path
 from audit_code.adapters.base import iter_source_files, run_tool
 from audit_code.adapters.rust.cargo import project_dirs
 from audit_code.core.models import AuditResult, AuditStatus
+from audit_code.engines.extras import missing_note
 from audit_code.engines.line_coverage import coverage_audit
 
 AUDIT_ID = "rust-coverage"
@@ -28,7 +29,7 @@ def run(target_root, timeout=1800):
         return AuditResult(
             audit_id=AUDIT_ID,
             status=AuditStatus.SKIP,
-            stdout="SKIP: tree_sitter_rust not installed",
+            stdout=f"SKIP: {missing_note('rust')}",
         )
     from audit_code.adapters.rust.source import is_test_file
 

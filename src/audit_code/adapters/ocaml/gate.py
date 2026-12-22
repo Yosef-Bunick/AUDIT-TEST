@@ -16,6 +16,7 @@ from pathlib import Path
 
 from audit_code.adapters._language import GateContext, GateSteps
 from audit_code.engines import lang_gate
+from audit_code.engines.extras import missing_note
 from audit_code.engines.line_coverage import uncovered
 
 _ML_EXT = (".ml", ".mli")
@@ -32,7 +33,7 @@ def _ocaml_syntax(ml_changed: list[str], ctx: GateContext) -> tuple[bool, str]:
     try:
         from audit_code.adapters.ocaml.phd import parse_errors
     except ModuleNotFoundError:
-        return False, "tree_sitter_ocaml not installed — cannot check (fail-closed)"
+        return False, f"cannot check (fail-closed): {missing_note('ocaml')}"
     return lang_gate.syntax(ml_changed, ctx, "OCaml", parse_errors)
 
 

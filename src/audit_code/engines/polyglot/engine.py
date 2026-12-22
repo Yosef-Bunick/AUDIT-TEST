@@ -27,6 +27,7 @@ from audit_code.core.audit_shared import SKIP_PARTS, configured_encoding
 from audit_code.core.config import is_build_dir
 from audit_code.core.models import AuditResult, AuditStatus, Finding, Severity
 from audit_code.engines.polyglot.shared_rules import SHARED_PHD, SHARED_RUNTIME
+from audit_code.engines.extras import install_command
 from audit_code.engines.polyglot.types import LangSpec, Rule
 
 # Names that are entry points / framework callbacks — defining them without a
@@ -354,6 +355,10 @@ def _to_result(
     lines = [
         f"{language} {kind}: scanned {n_files} file(s), {len(findings)} finding(s)"
     ]
+    if notes and status == AuditStatus.PASS:
+        # Only part of the rules ran, so finding nothing is not a clean bill.
+        status = AuditStatus.SKIP
+        lines.insert(0, f"SKIP: deep rules need {install_command([language])}")
     lines.extend(notes)
     for f in findings[:50]:
         loc = f"{f.file}:{f.line}" if f.file else ""

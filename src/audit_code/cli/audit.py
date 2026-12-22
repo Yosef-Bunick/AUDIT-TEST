@@ -6,6 +6,7 @@ import sys
 from audit_code.core.config import load_project_config
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
 from audit_code.core.project import find_target_root
+from audit_code.engines.extras import warn_missing
 from audit_code.engines.runner import run_suite
 from audit_code.reporting import json_report, junit, sarif
 
@@ -280,6 +281,7 @@ def run_audit(args: argparse.Namespace) -> int:
         req=args.req,
     )
 
+    warn_missing(target_root)
     reporting_cfg = cfg.get("reporting", {})
     json_out = args.json or reporting_cfg.get("json", "")
     sarif_out = args.sarif or reporting_cfg.get("sarif", "")

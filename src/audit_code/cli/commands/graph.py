@@ -5,6 +5,7 @@ import sys
 from audit_code.cli.args import _pop_path_arg
 from audit_code.core.models import EXIT_PASS
 from audit_code.core.project import find_target_root
+from audit_code.engines.extras import warn_missing
 
 
 def _handle_graph() -> None:  # audit: ok (CLI entry point)
@@ -50,6 +51,7 @@ def _handle_graph() -> None:  # audit: ok (CLI entry point)
         i += 1
 
     target = find_target_root(root)
+    warn_missing(target)
     from audit_code.core.models import AuditStatus
 
     if def_name:

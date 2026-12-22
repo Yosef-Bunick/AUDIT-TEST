@@ -128,7 +128,8 @@ class Language:
     outermost first. ``profile(root, files, encoding, heavy_libs, read)``
     returns one ``(text, stats)`` per profiled file, ``None`` for a file it
     had to skip. ``imports`` and ``def_graph`` are the language's parts of
-    ``audit-test graph``.
+    ``audit-test graph``. ``packages`` are the import names of what the
+    language's pip extra installs (``audit-test[<name>]`` in pyproject.toml).
     """
 
     name: str
@@ -144,6 +145,7 @@ class Language:
     profile: Callable[..., list[tuple[str, dict] | None]] | None = None
     imports: ImportSteps | None = None
     def_graph: DefGraphSteps | None = None
+    packages: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         for kind, got in (

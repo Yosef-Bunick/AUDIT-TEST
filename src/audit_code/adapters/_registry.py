@@ -112,6 +112,13 @@ LANGUAGES: tuple[Language, ...] = (
         imports=PYTHON_IMPORTS,
         def_graph=PYTHON_DEF_GRAPH,
         tools=PYTHON_TOOLS,
+        packages=(
+            "ruff",
+            "bandit",
+            "mypy",
+            "black",
+            "coverage",
+        ),
     ),
     Language(
         "javascript",
@@ -122,6 +129,11 @@ LANGUAGES: tuple[Language, ...] = (
         imports=JAVASCRIPT_IMPORTS,
         def_graph=JAVASCRIPT_DEF_GRAPH,
         tools=JAVASCRIPT_TOOLS,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_javascript",
+            "tree_sitter_typescript",
+        ),
     ),
     Language(
         "java",
@@ -131,6 +143,10 @@ LANGUAGES: tuple[Language, ...] = (
         imports=JAVA_IMPORTS,
         def_graph=JAVA_DEF_GRAPH,
         tools=JAVA_TOOLS,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_java",
+        ),
     ),
     Language(
         "go",
@@ -140,6 +156,10 @@ LANGUAGES: tuple[Language, ...] = (
         imports=GO_IMPORTS,
         def_graph=GO_DEF_GRAPH,
         tools=GO_TOOLS,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_go",
+        ),
     ),
     Language(
         "rust",
@@ -154,6 +174,10 @@ LANGUAGES: tuple[Language, ...] = (
         load_callgraph=rust_hooks.load_callgraph,
         parse_backtrace=rust_hooks.parse_backtrace,
         profile=rust_hooks.profile,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_rust",
+        ),
     ),
     Language(
         "csharp",
@@ -163,6 +187,10 @@ LANGUAGES: tuple[Language, ...] = (
         imports=CSHARP_IMPORTS,
         def_graph=CSHARP_DEF_GRAPH,
         tools=CSHARP_TOOLS,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_c_sharp",
+        ),
     ),
     Language(
         "cpp",
@@ -177,9 +205,13 @@ LANGUAGES: tuple[Language, ...] = (
         load_callgraph=cpp_hooks.load_callgraph,
         parse_backtrace=cpp_hooks.parse_backtrace,
         profile=cpp_hooks.profile,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_cpp",
+        ),
     ),
     Language("html", HtmlAdapter, tools=HTML_TOOLS),
-    Language("sql", SqlAdapter, spec=SQL_SPEC),
+    Language("sql", SqlAdapter, spec=SQL_SPEC, packages=("sqlfluff",)),
     Language(
         "kotlin",
         KotlinAdapter,
@@ -188,6 +220,10 @@ LANGUAGES: tuple[Language, ...] = (
         imports=KOTLIN_IMPORTS,
         def_graph=KOTLIN_DEF_GRAPH,
         tools=KOTLIN_TOOLS,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_kotlin",
+        ),
     ),
     Language(
         "swift",
@@ -197,6 +233,10 @@ LANGUAGES: tuple[Language, ...] = (
         imports=SWIFT_IMPORTS,
         def_graph=SWIFT_DEF_GRAPH,
         tools=SWIFT_TOOLS,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_swift",
+        ),
     ),
     Language(
         "php",
@@ -206,6 +246,10 @@ LANGUAGES: tuple[Language, ...] = (
         imports=PHP_IMPORTS,
         def_graph=PHP_DEF_GRAPH,
         tools=PHP_TOOLS,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_php",
+        ),
     ),
     Language("ruby", RubyAdapter, spec=RUBY_SPEC, tools=RUBY_TOOLS),
     Language("dart", DartAdapter, spec=DART_SPEC, tools=DART_TOOLS),
@@ -227,6 +271,10 @@ LANGUAGES: tuple[Language, ...] = (
         profile=ocaml_hooks.profile,
         imports=OCAML_IMPORTS,
         def_graph=OCAML_DEF_GRAPH,
+        packages=(
+            "tree_sitter",
+            "tree_sitter_ocaml",
+        ),
     ),
     # Spec only: scanned by the polyglot engine, no adapter of their own.
     Language("css", spec=CSS_SPEC),

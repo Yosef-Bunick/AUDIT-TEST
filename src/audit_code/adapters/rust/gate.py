@@ -16,6 +16,7 @@ from audit_code.adapters.base import which
 from audit_code.adapters.rust.cargo import cargo_test, project_dirs
 from audit_code.core.audit_config import MUTANT_TEST_TIMEOUT
 from audit_code.engines import lang_gate
+from audit_code.engines.extras import missing_note
 from audit_code.engines.line_coverage import uncovered
 
 _EXT = (".rs",)
@@ -29,7 +30,7 @@ def _syntax(changed: list[str], ctx: GateContext) -> Verdict:
     try:
         from audit_code.adapters.rust.phd import parse_errors
     except ModuleNotFoundError:
-        return False, "tree_sitter_rust not installed — cannot check (fail-closed)"
+        return False, f"cannot check (fail-closed): {missing_note('rust')}"
     return lang_gate.syntax(changed, ctx, "Rust", parse_errors)
 
 

@@ -16,7 +16,7 @@ def run(target_root: Path, timeout: int = 300) -> AuditResult:
             audit_id="bandit",
             status=AuditStatus.SKIP,
             tool_missing=True,
-            stdout="SKIP: bandit not installed (pip install bandit)",
+            stdout="SKIP: bandit not installed — pip install 'audit-test[python]'",
         )
 
     try:

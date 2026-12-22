@@ -296,6 +296,8 @@ class CallGraph:
         ]
         if not hooked:
             return
+        from audit_code.engines.extras import missing_note
+
         detected = polyglot.detect(self.root)
         for name, load_callgraph in hooked:
             files = detected.get(name)
@@ -303,10 +305,10 @@ class CallGraph:
                 continue
             try:
                 add_language = load_callgraph()
-            except ModuleNotFoundError as exc:
+            except ModuleNotFoundError:
                 for f in files:
                     rel = f.relative_to(self.root).as_posix()
-                    self.skipped.append((rel, f"{exc.name} not installed"))
+                    self.skipped.append((rel, missing_note(name)))
                 continue
             add_language(self, files, Node, _Mod)
 
@@ -1478,6 +1480,8 @@ def _read(path: str, enc: str) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """`audit-test callgraph ...` — returns a process exit code."""
+    from audit_code.engines.extras import warn_missing
+
     force_utf8_streams()
     a = build_parser().parse_args(argv)
     root = Path(a.path).resolve()
@@ -1489,6 +1493,7 @@ def main(argv: list[str] | None = None) -> int:
         cfg["depth"] = a.depth
     if a.top is not None:
         cfg["top"] = a.top
+    warn_missing(root)
     g = CallGraph(root, guess=a.guess, guess_cap=int(cfg["guess_cap"])).build()
     enc = configured_encoding(root)
     depth = int(cfg["depth"])

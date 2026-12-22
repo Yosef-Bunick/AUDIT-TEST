@@ -7,6 +7,8 @@ module and the fixture's tests must kill them. The git-worktree orchestration
 """
 
 import ast
+import subprocess
+import sys
 
 from audit_code.engines import audit_gate as gate
 from audit_code.engines import lang_gate
@@ -217,3 +219,43 @@ def test_ocaml_gate_ignores_dune_build_output(tmp_path):
     )
     assert not ocaml_gate._is_ml_source(tmp_path, "_opam/lib/foo/foo.ml")
     assert not ocaml_gate._is_ml_source(tmp_path, "lib/calc.py")
+
+
+def test_python_gate_works_outside_this_repository(tmp_path):
+    """G1 ran the audit scripts from inside the judged project, which only
+    this repository has, so every other Python project failed it."""
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+    git += ["-c", "commit.gpgsign=false"]
+    (tmp_path / "tests").mkdir()
+    calc, main = tmp_path / "calc.py", tmp_path / "main.py"
+    test = tmp_path / "tests" / "test_main.py"
+    calc.write_text("def one():\n    return 1\n", encoding="utf-8")
+    main.write_text("import calc\n\nTOTAL = calc.one()\nprint(TOTAL)\n", "utf-8")
+    header = (
+        "import sys\nfrom pathlib import Path\n\n"
+        "sys.path.insert(0, str(Path(__file__).parents[1]))\nimport main\n\n\n"
+        "def test_total():\n    assert main.TOTAL == "
+    )
+    test.write_text(f"{header}1\n", encoding="utf-8")
+    for cmd in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "i"]):
+        subprocess.run([*git, *cmd], cwd=tmp_path, check=True, capture_output=True)
+
+    with calc.open("a", encoding="utf-8") as fh:
+        fh.write("\n\ndef add(a, b):\n    total = a + b\n    return total\n")
+    text = main.read_text("utf-8").replace("one()", "add(calc.one(), 2)")
+    main.write_text(text, "utf-8")
+    test.write_text(f"{header}3\n", encoding="utf-8")
+    res = subprocess.run(
+        [sys.executable, "-m", "audit_code", "gate", "fast", "-p", str(tmp_path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    assert "[PASS] G1 static-regression" in res.stdout, res.stdout
+    assert res.returncode == 0, res.stdout
+
+    with calc.open("a", encoding="utf-8") as fh:
+        fh.write("\n\ndef run(x):\n    return eval(x)\n")
+    high, completed = gate._static_high(tmp_path, "HIGH")["audit_phd"]
+    assert completed and high == 1

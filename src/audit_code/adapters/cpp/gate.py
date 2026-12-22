@@ -17,6 +17,7 @@ from audit_code.adapters.cpp.cmake import CMakeBuild, project_dir
 from audit_code.adapters.cpp.source import EXTENSIONS
 from audit_code.core.audit_config import MUTANT_TEST_TIMEOUT
 from audit_code.engines import lang_gate
+from audit_code.engines.extras import missing_note
 from audit_code.engines.line_coverage import uncovered
 
 
@@ -30,7 +31,7 @@ def _syntax(changed: list[str], ctx: GateContext) -> Verdict:
     try:
         from audit_code.adapters.cpp.phd import parse_errors
     except ModuleNotFoundError:
-        return False, "tree_sitter_cpp not installed — cannot check (fail-closed)"
+        return False, f"cannot check (fail-closed): {missing_note('cpp')}"
     ok, detail = lang_gate.syntax(changed, ctx, "C/C++", parse_errors)
     if ok or not all(project_dir(ctx.root, rel) for rel in changed):
         return ok, detail

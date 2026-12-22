@@ -7,6 +7,7 @@ from pathlib import Path
 from audit_code.cli.args import _emit, _split_path_json
 from audit_code.core.models import EXIT_FAIL, EXIT_PASS
 from audit_code.core.project import find_target_root
+from audit_code.engines.extras import warn_missing
 
 
 def _bottleneck_static(target: Path) -> dict:
@@ -237,6 +238,7 @@ def _handle_bottleneck() -> None:  # audit: ok (CLI entry point)
 
     root, json_file, leftover = _split_path_json(args)
     target = find_target_root(root)
+    warn_missing(target)
     static = _bottleneck_static(target)
     b1 = static.get("BOTTLE1", [])
     b2 = static.get("BOTTLE2", [])

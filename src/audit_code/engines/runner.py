@@ -607,7 +607,7 @@ def _run_standalone_tool(target_root: Path, tool: str, fix: bool) -> AuditResult
         return AuditResult(
             audit_id=tool,
             status=AuditStatus.SKIP,
-            stdout=f"{exe_name} not installed (pip install {exe_name})",
+            stdout=f"{exe_name} not installed — pip install 'audit-test[python]'",
         )
 
     if tool == "black":
