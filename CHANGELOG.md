@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 (current)
 
 ### Install (read before upgrading)
 - Dependencies are now per language: `pip install "audit-test[python]"`,
@@ -45,7 +45,7 @@
 - C++: `catch (...) { throw; }` was flagged; headers under `include/` did not
   resolve in `graph`; `.hxx` files were never scanned.
 
-## 1.2.4 (current)
+## 1.2.4
 
 ### Added
 - `a-`: a short fourth command name, identical to `audit-test`.
