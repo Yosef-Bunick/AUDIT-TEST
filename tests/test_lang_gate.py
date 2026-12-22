@@ -228,6 +228,11 @@ def test_rust_gate_end_to_end(tmp_path):
     tests("assert!(super::price(10, 2) != 0);")
     weak = _gate(tmp_path)
     assert weak.returncode == 1 and "[FAIL] G4 rust-mutation" in weak.stdout
+    covered = shutil.which("cargo-llvm-cov") is not None
+    if covered:  # the else branch never ran
+        assert "src/lib.rs: 1 changed line(s) never run [5]" in weak.stdout
+    else:
+        assert "G3 execution proof (cargo-llvm-cov not installed" in weak.stdout
     tests(
         "assert_eq!(super::price(10, 2), 15);",
         "assert_eq!(super::price(9, 2), 0);",
@@ -236,6 +241,7 @@ def test_rust_gate_end_to_end(tmp_path):
     strong = _gate(tmp_path)
     assert strong.returncode == 0, strong.stdout
     assert "[PASS] G4 rust-mutation" in strong.stdout
+    assert ("[PASS] G3 rust-execution" in strong.stdout) is covered
 
 
 def _cmake_works(tmp_path):

@@ -309,7 +309,7 @@ Rust and C/C++ changes get all five rungs:
 
 G2 fails closed without cargo and a `Cargo.toml`, or CMake and a
 `CMakeLists.txt`. Without its tool, G3 is listed as NOT proven, and so is code
-the compiler never emitted (an unused generic or template). Mutants that do not
+the compiler never emitted (an unused C++ template, or code compiled out on this platform). Mutants that do not
 compile are left out of the G4 score.
 
 ### Project profiling

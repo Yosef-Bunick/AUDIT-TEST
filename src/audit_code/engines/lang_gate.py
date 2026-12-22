@@ -118,7 +118,7 @@ def unmeasured_note(missed: Uncovered) -> list[str]:
         return []
     names = ", ".join(f"{r}:{ln} {n}" for r, ln, n in missed.unmeasured[:_SHOWN])
     return [
-        "G3 for code the compiler never emitted (unused generic or template, "
+        "G3 for code the compiler never emitted (unused template, "
         f"or compiled out here): {names}"
     ]
 
